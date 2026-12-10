@@ -15,7 +15,7 @@ class SplashScreen extends ConsumerWidget {
     // app_router.dart) - this screen is purely the loading visual while
     // authControllerProvider resolves.
     final auth = ref.watch(authControllerProvider);
-    final unreachable = auth.hasError && !auth.hasValue;
+    final unreachable = !auth.isLoading && auth.hasError && !auth.hasValue;
 
     return Scaffold(
       backgroundColor: AppColors.bg,
@@ -34,6 +34,15 @@ class SplashScreen extends ConsumerWidget {
                 label: 'Try again',
                 expand: false,
                 onPressed: () => ref.invalidate(authControllerProvider),
+              ),
+              const SizedBox(height: 10),
+              // Otherwise a long outage leaves no way to switch accounts.
+              SecondaryPillButton(
+                label: 'Sign out',
+                expand: false,
+                foreground: AppColors.textMuted,
+                borderColor: AppColors.hairline,
+                onPressed: () => ref.read(authControllerProvider.notifier).logout(),
               ),
             ] else
               SizedBox(

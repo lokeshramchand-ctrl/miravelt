@@ -70,5 +70,10 @@ void main() {
 
     expect(find.text("Couldn't reach Miravelt."), findsOneWidget);
     expect(find.text('Try again'), findsOneWidget);
+
+    await tester.tap(find.text('Sign out'));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(container.read(authControllerProvider).valueOrNull, isA<AuthUnauthenticated>());
+    expect(await tokens.hasSession(), isFalse);
   });
 }
