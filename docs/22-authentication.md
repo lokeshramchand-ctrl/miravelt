@@ -73,7 +73,8 @@ No enumeration: `forgot-password` and `resend-verification` always return `202`,
 | `JWT_ALGORITHM` | `HS256` | |
 | `JWT_ACCESS_TOKEN_EXPIRE_MINUTES` | `15` | |
 | `JWT_REFRESH_TOKEN_EXPIRE_DAYS` | `30` | |
-| `LOGIN_FAILURE_LIMIT` | `5/15minutes` | Failed logins per email address, any IP (§22.6) |
+| `LOGIN_FAILURE_LIMIT` | `5/15minutes` | Failed logins per (email, client IP) (§22.6) |
+| `LOGIN_FAILURE_LIMIT_ANY_IP` | `50/15minutes` | Failed logins per email across all IPs - the ceiling for guessing spread over many IPs (§22.6) |
 | `EMAIL_VERIFICATION_CODE_EXPIRE_MINUTES` | `60` | |
 | `PASSWORD_RESET_CODE_EXPIRE_MINUTES` | `15` | |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM` | unset, `587`, unset, unset, `Miravelt <no-reply@localhost>` | Required outside development - without it new accounts can't verify and so can't sign in |
@@ -83,7 +84,7 @@ No enumeration: `forgot-password` and `resend-verification` always return `202`,
 
 `POST /auth/register`: `5/minute`. `POST /auth/login`: `10/minute`. `POST /auth/refresh`, `POST /auth/logout`: `20/minute`. All per-IP via the same SlowAPI `limiter` (`core/rate_limiter.py`) every other rate-limited endpoint uses — deliberately tighter than the `100/minute` global default, since these are the endpoints a credential-stuffing or account-enumeration attempt would actually hit. `verify-email`/`reset-password`: `10/minute`; `resend-verification`/`forgot-password`: `5/minute`.
 
-**Per-account lockout.** Per-IP limits don't stop a guessing run spread across many IPs, so `POST /auth/login` also counts failures per email address (`LOGIN_FAILURE_LIMIT`, default 5 per 15 minutes) in the same Redis-backed limiter storage. Once spent, login returns `429` even with the right password, until the window passes or the password is reset. Unknown emails are counted too, so the lockout reveals nothing about which accounts exist. The key is a SHA-256 of the email, so raw addresses never land in Redis.
+**Per-account lockout.** Per-IP limits don't stop a guessing run spread across many IPs, so `POST /auth/login` also counts failures in the same Redis-backed limiter storage, in two budgets: per (email, client IP) (`LOGIN_FAILURE_LIMIT`, default 5 per 15 minutes) and per email across all IPs (`LOGIN_FAILURE_LIMIT_ANY_IP`, default 50). Keying the strict budget on the IP means someone hammering a victim's address only locks out their own IP, while the any-IP ceiling still caps a distributed run. Once a budget is spent, login returns `429` even with the right password, until the window passes or the password is reset. Unknown emails are counted too, so the lockout reveals nothing about which accounts exist. The key is a SHA-256 of the email, so raw addresses never land in Redis.
 
 **Client IPs behind a proxy.** Per-IP limits key on `request.client.host`. Behind Traefik/Coolify that is Traefik's address unless uvicorn is told to trust it: set `FORWARDED_ALLOW_IPS` to the proxy's address (`docker-compose_production.yaml`). Otherwise every user shares one login budget. `core/request_context.py::get_client_ip` deliberately doesn't read `X-Forwarded-For` itself, since any client can forge it.
 

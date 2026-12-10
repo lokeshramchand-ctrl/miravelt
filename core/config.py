@@ -78,7 +78,8 @@ class Settings(BaseSettings):
     # Failed logins allowed per *email address* (not per IP - an attacker
     # rotating IPs still hits this), shared across replicas via REDIS_URI.
     # See routers/auth.py::login.
-    LOGIN_FAILURE_LIMIT: str = "5/15minutes"
+    LOGIN_FAILURE_LIMIT: str = "5/15minutes"  # per (email, client IP): one IP can only lock itself out
+    LOGIN_FAILURE_LIMIT_ANY_IP: str = "50/15minutes"  # per email, all IPs: ceiling for guessing spread across IPs
     # One IP collecting this many 401/403/429s raises a `suspicious_ip` log alert.
     SUSPICIOUS_IP_DENIAL_LIMIT: str = "30/5minutes"
     # One-time codes emailed for verification / password reset

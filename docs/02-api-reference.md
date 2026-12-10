@@ -82,7 +82,7 @@ Full design detail — token lifecycle, rotation, password hashing — in [22 ·
 ### `POST /auth/login`
 **Request** (`LoginRequest`): `{ "email": "...", "password": "..." }`.
 **Response** `200` (`TokenResponse`): `{ "access_token": "...", "refresh_token": "...", "token_type": "bearer", "expires_in": 900 }`.
-**Errors**: `401` for any invalid email/password combination — deliberately the same message whether the email doesn't exist or the password is wrong. `403` with detail `Account is disabled` or `Email address is not verified` (a fresh code is emailed in the latter case). `429` after `LOGIN_FAILURE_LIMIT` failures for that email from any IP.
+**Errors**: `401` for any invalid email/password combination — deliberately the same message whether the email doesn't exist or the password is wrong. `403` with detail `Account is disabled` or `Email address is not verified` (a fresh code is emailed in the latter case). `429` after `LOGIN_FAILURE_LIMIT` failures for that email from one IP, or `LOGIN_FAILURE_LIMIT_ANY_IP` from all IPs.
 
 ### `POST /auth/refresh`
 **Request** (`RefreshRequest`): `{ "refresh_token": "..." }`.

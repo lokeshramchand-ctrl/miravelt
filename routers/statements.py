@@ -119,7 +119,18 @@ async def upload_statement(
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="File must be a PDF.")
 
     filename = _safe_filename(file.filename)
-    raw_bytes = await file.read()
+    # Read in chunks and stop at the PDF limit so an oversized body is never fully buffered.
+    limit = settings.MAX_STATEMENT_PDF_BYTES
+    chunks, size = [], 0
+    while chunk := await file.read(1024 * 1024):
+        size += len(chunk)
+        if size > limit:
+            raise HTTPException(
+                status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+                detail=f"PDF exceeds the {limit // (1024 * 1024)} MB limit.",
+            )
+        chunks.append(chunk)
+    raw_bytes = b"".join(chunks)
 
     try:
         validate_pdf_upload(

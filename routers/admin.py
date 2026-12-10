@@ -41,28 +41,32 @@ async def admin_health():
 @limiter.limit("30/minute")
 async def list_all_users(
     request: Request,
+    pagination: PaginationParams = Depends(),
     payload = Depends(require_scope("admin")),
     current_user = Depends(get_current_user)
 ):
-    """List all users in the system. Requires admin scope.
-
-    CAUTION: Returns all users - implement pagination in production.
-    """
+    """Paginated user listing, newest first. Requires admin scope."""
     from repositories.user_repository import user_repo
 
-    all_users = await user_repo.get_all()
-    return [
-        {
-            "id": user.id,
-            "email": user.email,
-            "full_name": user.full_name,
-            "is_active": user.is_active,
-            "role": user.role,
-            "device_count": len(user.devices),
-            "created_at": user.created_at,
-        }
-        for user in all_users
-    ]
+    users, total = await user_repo.list_page(pagination.page, pagination.page_size)
+    return {
+        "items": [
+            {
+                "id": user.id,
+                "email": user.email,
+                "full_name": user.full_name,
+                "is_active": user.is_active,
+                "role": user.role,
+                "device_count": len(user.devices),
+                "created_at": user.created_at,
+            }
+            for user in users
+        ],
+        "page": pagination.page,
+        "page_size": pagination.page_size,
+        "total": total,
+        "total_pages": total_pages(total, pagination.page_size),
+    }
 
 
 @router.get("/users/{user_id}", status_code=status.HTTP_200_OK)

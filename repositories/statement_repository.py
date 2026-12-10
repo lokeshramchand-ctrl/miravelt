@@ -1,5 +1,5 @@
 import logging
-from datetime import UTC, date, datetime, time
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
 from bson import ObjectId
@@ -173,6 +173,31 @@ class StatementRepository:
             },
         )
 
+    async def refresh_totals(
+        self,
+        statement_id: str,
+        *,
+        transaction_count: int,
+        computed_sent_amount: float,
+        computed_received_amount: float,
+        reconciliation_ok: bool | None,
+        analytics: StatementAnalytics,
+    ) -> None:
+        """Re-syncs a COMPLETED statement after a newer upload took over some
+        of its rows (insights are left as generated)."""
+        await db.statements.update_one(
+            {"_id": ObjectId(statement_id), "processing_status": StatementStatus.COMPLETED.value},
+            {
+                "$set": {
+                    "transaction_count": transaction_count,
+                    "computed_sent_amount": computed_sent_amount,
+                    "computed_received_amount": computed_received_amount,
+                    "reconciliation_ok": reconciliation_ok,
+                    "analytics": _bsonify_dates(analytics.model_dump()),
+                }
+            },
+        )
+
     async def mark_failed(self, statement_id: str, error_message: str) -> None:
         await db.statements.update_one(
             {"_id": ObjectId(statement_id)},
@@ -184,6 +209,26 @@ class StatementRepository:
                 }
             },
         )
+
+    async def fail_stale_unfinished(self, older_than_minutes: int, error_message: str) -> int:
+        """Fails statements stuck PENDING/PROCESSING past the cutoff whatever
+        their job says - covers a statement whose job was never created or
+        was failed before the statement was (the job-driven sweep can't see those)."""
+        cutoff = datetime.now(UTC) - timedelta(minutes=older_than_minutes)
+        result = await db.statements.update_many(
+            {
+                "processing_status": {"$in": [StatementStatus.PENDING.value, StatementStatus.PROCESSING.value]},
+                "uploaded_at": {"$lt": cutoff},
+            },
+            {
+                "$set": {
+                    "processing_status": StatementStatus.FAILED.value,
+                    "error_message": error_message,
+                    "processing_completed_at": datetime.now(UTC),
+                }
+            },
+        )
+        return result.modified_count
 
     async def delete(self, statement_id: str) -> None:
         await db.statements.delete_one({"_id": ObjectId(statement_id)})

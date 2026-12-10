@@ -44,6 +44,7 @@ EMAIL_NOT_VERIFIED_DETAIL = "Email address is not verified"
 INVALID_CODE_DETAIL = "Invalid or expired code"
 
 _LOGIN_FAILURE_LIMIT = parse_limit(settings.LOGIN_FAILURE_LIMIT)
+_LOGIN_FAILURE_LIMIT_ANY_IP = parse_limit(settings.LOGIN_FAILURE_LIMIT_ANY_IP)
 
 
 def _hash_refresh_token(raw_token: str) -> str:
@@ -53,6 +54,24 @@ def _hash_refresh_token(raw_token: str) -> str:
 def _login_failure_key(email: str) -> str:
     # Hashed so raw addresses never land in Redis keys.
     return hashlib.sha256(email.encode()).hexdigest()
+
+
+def _login_failure_buckets(email: str, request: Request):
+    """(limit, key) pairs. The strict budget is per (email, IP), so someone
+    hammering a victim's address only locks out their own IP; the looser
+    per-email one still caps a guessing run spread across many IPs."""
+    key = _login_failure_key(email)
+    return [
+        (_LOGIN_FAILURE_LIMIT, f"{key}:{get_client_ip(request)}"),
+        (_LOGIN_FAILURE_LIMIT_ANY_IP, key),
+    ]
+
+
+async def _login_budget_ok(buckets) -> bool:
+    for limit, key in buckets:
+        if not await asyncio.to_thread(limiter.limiter.test, limit, "login-failure", key):
+            return False
+    return True
 
 
 async def _hash(password: str) -> str:
@@ -149,7 +168,8 @@ async def login(request: Request, payload: LoginRequest, background_tasks: Backg
     # many IPs; this per-email budget can. Counted for unknown emails too, so
     # hitting it reveals nothing about whether an account exists.
     failure_key = _login_failure_key(payload.email)
-    if not await asyncio.to_thread(limiter.limiter.test, _LOGIN_FAILURE_LIMIT, "login-failure", failure_key):
+    buckets = _login_failure_buckets(payload.email, request)
+    if not await _login_budget_ok(buckets):
         security_event(request, "login_locked", logging.WARNING, account=failure_key[:16])
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
@@ -166,11 +186,14 @@ async def login(request: Request, payload: LoginRequest, background_tasks: Backg
     )
 
     if user is None or not password_ok:
-        await asyncio.to_thread(limiter.limiter.hit, _LOGIN_FAILURE_LIMIT, "login-failure", failure_key)
+        for limit, key in buckets:
+            await asyncio.to_thread(limiter.limiter.hit, limit, "login-failure", key)
         security_event(request, "login_failed", logging.WARNING, account=failure_key[:16], known_user=user is not None)
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid email or password")
 
-    await asyncio.to_thread(limiter.limiter.clear, _LOGIN_FAILURE_LIMIT, "login-failure", failure_key)
+    # A correct login clears only this IP's budget; the any-IP ceiling keeps counting.
+    strict_limit, strict_key = buckets[0]
+    await asyncio.to_thread(limiter.limiter.clear, strict_limit, "login-failure", strict_key)
 
     if not user.is_active:
         security_event(request, "login_disabled_account", logging.WARNING, user_id=user.id)
@@ -352,5 +375,6 @@ async def reset_password(request: Request, payload: ResetPasswordRequest):
         },
     )
     await refresh_token_repo.revoke_all_for_user(user.id)
-    await asyncio.to_thread(limiter.limiter.clear, _LOGIN_FAILURE_LIMIT, "login-failure", _login_failure_key(payload.email))
+    for limit, key in _login_failure_buckets(payload.email, request):
+        await asyncio.to_thread(limiter.limiter.clear, limit, "login-failure", key)
     security_event(request, "password_reset", logging.WARNING, user_id=user.id)

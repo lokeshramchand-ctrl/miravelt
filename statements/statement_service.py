@@ -72,6 +72,9 @@ class StatementService:
             )
 
             await job_repo.update_progress(job_id, "persisting_transactions", 40)
+            # Re-uploads/overlaps move shared rows to this (newest) statement; the
+            # statements that lose them are refreshed below so their numbers stay true.
+            prior_owners = await transaction_repo.prior_owner_statement_ids(transactions, statement_id)
             await transaction_repo.bulk_upsert(transactions)
 
             await job_repo.update_progress(job_id, "profiling_merchants", 55)
@@ -112,6 +115,8 @@ class StatementService:
                 processing_duration_ms=duration_ms,
             )
             await job_repo.mark_completed(job_id)
+            for owner_id in prior_owners:
+                await self._refresh_after_rows_lost(owner_id)
             logger.info("Statement %s processed successfully (%d transactions).", statement_id, len(transactions))
 
         except Exception:
@@ -119,6 +124,25 @@ class StatementService:
             generic_message = "Statement processing failed due to an internal error."
             await statement_repo.mark_failed(statement_id, generic_message)
             await job_repo.mark_failed(job_id, generic_message)
+
+    async def _refresh_after_rows_lost(self, statement_id: str) -> None:
+        """Best effort: a failure here must not fail the upload that triggered it."""
+        try:
+            statement = await statement_repo.get_by_id(statement_id)
+            if statement is None:
+                return
+            count, sent, received = await transaction_repo.totals_for_statement(statement_id)
+            analytics = await statement_analytics_engine.compute(statement.user_id, statement_id)
+            await statement_repo.refresh_totals(
+                statement_id,
+                transaction_count=count,
+                computed_sent_amount=sent,
+                computed_received_amount=received,
+                reconciliation_ok=self._check_reconciliation(statement, sent, received),
+                analytics=analytics,
+            )
+        except Exception:
+            logger.exception("Could not refresh statement %s after a newer upload took some of its rows.", statement_id)
 
     def _build_transactions(
         self, user_id: str, statement_id: str, parsed_records: list[ParsedTransaction]

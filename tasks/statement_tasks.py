@@ -53,7 +53,10 @@ async def _sweep_stale_statement_jobs() -> dict:
         await statement_repo.mark_failed(statement_id, message)
     if statement_ids:
         logger.warning("Stale-job sweep failed %d stuck statement job(s): %s", len(statement_ids), statement_ids)
-    return {"failed_count": len(statement_ids)}
+    orphaned = await statement_repo.fail_stale_unfinished(settings.STATEMENT_STALE_JOB_TIMEOUT_MINUTES, message)
+    if orphaned:
+        logger.warning("Stale-job sweep failed %d statement(s) with no live job.", orphaned)
+    return {"failed_count": len(statement_ids) + orphaned}
 
 
 @celery_app.task(name="tasks.statement_tasks.sweep_stale_statement_jobs")

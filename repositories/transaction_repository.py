@@ -35,6 +35,39 @@ class TransactionRepository:
         result = await db.transactions.bulk_write(operations, ordered=False)
         return result.upserted_count + result.modified_count
 
+    async def prior_owner_statement_ids(self, transactions: list[Transaction], exclude_statement_id: str) -> list[str]:
+        """Other statements currently owning rows this upload is about to take
+        over (same user + reference_number) - they need a refresh afterwards."""
+        if not transactions:
+            return []
+        refs = [t.reference_number for t in transactions if t.reference_number]
+        if not refs:
+            return []
+        return await db.transactions.distinct(
+            "statement_id",
+            {
+                "user_id": transactions[0].user_id,
+                "reference_number": {"$in": refs},
+                "statement_id": {"$ne": exclude_statement_id},
+            },
+        )
+
+    async def totals_for_statement(self, statement_id: str) -> tuple[int, float, float]:
+        """(count, debit total, credit total) of the rows a statement owns right now."""
+        count, sent, received = 0, 0.0, 0.0
+        async for doc in db.transactions.aggregate(
+            [
+                {"$match": {"statement_id": statement_id}},
+                {"$group": {"_id": "$transaction_type", "n": {"$sum": 1}, "amount": {"$sum": "$amount"}}},
+            ]
+        ):
+            count += doc["n"]
+            if doc["_id"] == TransactionType.DEBIT.value:
+                sent = doc["amount"]
+            elif doc["_id"] == TransactionType.CREDIT.value:
+                received = doc["amount"]
+        return count, round(sent, 2), round(received, 2)
+
     async def get_distinct_debit_merchants(self, statement_id: str) -> list[str]:
         """Merchants touched by this statement's expense transactions - the
         set statements/statement_service.py refreshes behavior profiles for.

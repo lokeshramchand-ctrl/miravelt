@@ -1512,3 +1512,96 @@ def test_app_updates_download_requires_api_key(client, monkeypatch):
     response = client.get(f"/app/releases/{version_code}/download")
     assert response.status_code in (401, 403)
     logger.info("Profile updated and reflected correctly.")
+
+
+# =====================================================================
+# REVIEW-LOOP HARDENING: admin guards, pagination, sweep, uploads, re-uploads
+# =====================================================================
+
+def _fresh_user(client, role=None):
+    email = f"fresh_{uuid.uuid4().hex[:10]}@example.com"
+    res = client.post("/auth/register", json={"email": email, "password": "StrongPassword123!"}, headers=HEADERS)
+    assert res.status_code == 201, res.text
+    user_id = res.json()["id"]
+    if role:
+        mongo_client = pymongo.MongoClient(settings.MONGODB_URI)
+        try:
+            mongo_client[settings.MONGODB_DB_NAME].users.update_one({"_id": ObjectId(user_id)}, {"$set": {"role": role}})
+        finally:
+            mongo_client.close()
+    token, _ = create_access_token(user_id, scopes=["admin"] if role == "admin" else None)
+    return {"user_id": user_id, "access_token": token}
+
+
+def test_admin_cannot_deactivate_or_delete_own_account(client, monkeypatch):
+    monkeypatch.setattr(settings, "ADMIN_API_KEY", "test-admin-key-for-admin-users")
+    admin = _fresh_user(client, role="admin")
+    headers = {**HEADERS, "Authorization": f"Bearer {admin['access_token']}", "X-Miravelt-Admin-Key": "test-admin-key-for-admin-users"}
+    assert client.patch(f"/admin/users/{admin['user_id']}/active?active=false", headers=headers).status_code == 400
+    assert client.delete(f"/admin/users/{admin['user_id']}", headers=headers).status_code == 400
+    # Reactivating yourself and acting on someone else still work.
+    assert client.patch(f"/admin/users/{admin['user_id']}/active?active=true", headers=headers).status_code == 200
+    other = _fresh_user(client)
+    assert client.patch(f"/admin/users/{other['user_id']}/active?active=false", headers=headers).status_code == 200
+
+
+def test_admin_users_list_is_paginated(client, monkeypatch):
+    monkeypatch.setattr(settings, "ADMIN_API_KEY", "test-admin-key-for-admin-users")
+    admin = _fresh_user(client, role="admin")
+    headers = {**HEADERS, "Authorization": f"Bearer {admin['access_token']}", "X-Miravelt-Admin-Key": "test-admin-key-for-admin-users"}
+    body = client.get("/admin/users?page=1&page_size=1", headers=headers).json()
+    assert len(body["items"]) == 1 and body["page_size"] == 1
+    assert body["total"] >= 1 and body["total_pages"] == body["total"]
+
+
+def test_sweep_fails_old_unfinished_statements_with_no_job(client, auth_user):
+    from tasks.statement_tasks import _sweep_stale_statement_jobs
+
+    mongo_client = pymongo.MongoClient(settings.MONGODB_URI)
+    database = mongo_client[settings.MONGODB_DB_NAME]
+    old = datetime.now(UTC) - timedelta(minutes=settings.STATEMENT_STALE_JOB_TIMEOUT_MINUTES + 5)
+    try:
+        stale = database.statements.insert_one(
+            {"user_id": auth_user["user_id"], "original_filename": "o.pdf", "processing_status": "PENDING", "uploaded_at": old}
+        ).inserted_id
+        fresh = database.statements.insert_one(
+            {"user_id": auth_user["user_id"], "original_filename": "f.pdf", "processing_status": "PENDING", "uploaded_at": datetime.now(UTC)}
+        ).inserted_id
+        client.portal.call(_sweep_stale_statement_jobs)
+        assert database.statements.find_one({"_id": stale})["processing_status"] == "FAILED"
+        assert database.statements.find_one({"_id": fresh})["processing_status"] == "PENDING"
+    finally:
+        database.statements.delete_many({"_id": {"$in": [stale, fresh]}})
+        mongo_client.close()
+
+
+def test_statement_upload_over_size_limit_is_413_not_buffered(client, auth_user, monkeypatch):
+    monkeypatch.setattr(settings, "MAX_STATEMENT_PDF_BYTES", 1024)
+    files = {"file": ("big.pdf", b"%PDF-1.4 " + b"0" * 5000, "application/pdf")}
+    res = client.post("/statements/upload", files=files, headers=_auth_headers_no_content_type(auth_user))
+    assert res.status_code == 413
+
+
+def test_reupload_refreshes_the_statement_that_lost_its_rows(client, monkeypatch):
+    """A re-upload moves shared rows to the newest statement; the older one's
+    count/totals must then match what it actually owns (nothing), not go stale."""
+    from tasks import statement_tasks
+    monkeypatch.setattr(statement_tasks.process_statement_task, "delay", lambda *a, **k: None)
+    user = _fresh_user(client)
+    with open(MOCK_STATEMENT_PATH, "rb") as f:
+        full_text = statement_parser.extract_text(f.read(), None)
+
+    ids = []
+    for _ in range(2):
+        res = _upload_mock_statement(client, user)
+        assert res.status_code == 202, res.text
+        ids.append((res.json()["statement_id"], res.json()["job_id"]))
+        client.portal.call(statement_service.process_statement, *ids[-1], full_text)
+
+    headers = _auth_headers_no_content_type(user)
+    first = client.get(f"/statements/{ids[0][0]}", headers=headers).json()
+    second = client.get(f"/statements/{ids[1][0]}", headers=headers).json()
+    assert second["transaction_count"] > 0
+    assert first["transaction_count"] == 0
+    listed = client.get(f"/statements/{ids[0][0]}/transactions", headers=headers).json()
+    assert listed["total"] == first["transaction_count"]
