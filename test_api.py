@@ -1560,10 +1560,21 @@ def test_sweep_fails_old_unfinished_statements_with_no_job(client, auth_user):
     mongo_client = pymongo.MongoClient(settings.MONGODB_URI)
     database = mongo_client[settings.MONGODB_DB_NAME]
     old = datetime.now(UTC) - timedelta(minutes=settings.STATEMENT_STALE_JOB_TIMEOUT_MINUTES + 5)
+    inserted_ids, queued_job, failed_job = [], None, None
     try:
         stale = database.statements.insert_one(
             {"user_id": auth_user["user_id"], "original_filename": "o.pdf", "processing_status": "PENDING", "uploaded_at": old}
         ).inserted_id
+        inserted_ids.append(stale)
+        failed_job = database.jobs.insert_one(
+            {"user_id": auth_user["user_id"], "job_type": "STATEMENT_PROCESSING", "resource_type": "statement",
+             "resource_id": "y", "status": "FAILED", "progress_percent": 0, "created_at": old}
+        ).inserted_id
+        dead_job = database.statements.insert_one(
+            {"user_id": auth_user["user_id"], "original_filename": "d.pdf", "processing_status": "PENDING",
+             "uploaded_at": old, "current_job_id": str(failed_job)}
+        ).inserted_id
+        inserted_ids.append(dead_job)
         fresh = database.statements.insert_one(
             {"user_id": auth_user["user_id"], "original_filename": "f.pdf", "processing_status": "PENDING", "uploaded_at": datetime.now(UTC)}
         ).inserted_id
@@ -1576,13 +1587,15 @@ def test_sweep_fails_old_unfinished_statements_with_no_job(client, auth_user):
             {"user_id": auth_user["user_id"], "original_filename": "q.pdf", "processing_status": "PENDING",
              "uploaded_at": old, "current_job_id": str(queued_job)}
         ).inserted_id
+        inserted_ids += [fresh, queued]
         client.portal.call(_sweep_stale_statement_jobs)
         assert database.statements.find_one({"_id": stale})["processing_status"] == "FAILED"
+        assert database.statements.find_one({"_id": dead_job})["processing_status"] == "FAILED"  # its job already FAILED
         assert database.statements.find_one({"_id": fresh})["processing_status"] == "PENDING"
         assert database.statements.find_one({"_id": queued})["processing_status"] == "PENDING"
     finally:
-        database.statements.delete_many({"_id": {"$in": [stale, fresh, queued]}})
-        database.jobs.delete_many({"_id": queued_job})
+        database.statements.delete_many({"_id": {"$in": inserted_ids}})
+        database.jobs.delete_many({"_id": {"$in": [j for j in (queued_job, failed_job) if j]}})
         mongo_client.close()
 
 

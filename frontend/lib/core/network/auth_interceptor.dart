@@ -16,7 +16,12 @@ class AuthInterceptor extends Interceptor {
     required String baseUrl,
     required this._tokenStorage,
     required this._onSessionExpired,
-  })  : _refreshDio = Dio(BaseOptions(baseUrl: baseUrl))
+  })  : _refreshDio = Dio(BaseOptions(
+          baseUrl: baseUrl,
+          // Single-flight refresh: one hung call would otherwise block every waiting request.
+          connectTimeout: const Duration(seconds: 15),
+          receiveTimeout: const Duration(seconds: 20),
+        ))
           ..options.headers['X-Miravelt-API-Key'] = AppConfig.apiKey;
 
   final TokenStorage _tokenStorage;
@@ -108,7 +113,8 @@ class AuthInterceptor extends Interceptor {
       return true;
     } on DioException catch (e) {
       final status = e.response?.statusCode;
-      return status != null && status >= 400 && status < 500 ? false : null;
+      // Only a definitive rejection ends the session; 429/408/5xx/network are transient.
+      return status == 400 || status == 401 || status == 403 ? false : null;
     }
   }
 }

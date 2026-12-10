@@ -42,7 +42,7 @@ final jobSnapshotProvider = FutureProvider.autoDispose.family<Job, String>((ref,
 /// screen and Overview's "still analysing" placeholder, so both stop polling
 /// once nothing is listening (`autoDispose`).
 final jobPollProvider = StreamProvider.autoDispose.family<Job, String>((ref, jobId) {
-  return ref.watch(jobsRepositoryProvider).poll(jobId, interval: const Duration(seconds: 2), timeout: const Duration(minutes: 10));
+  return ref.watch(jobsRepositoryProvider).poll(jobId, interval: const Duration(seconds: 2), timeout: const Duration(minutes: 25));
 });
 
 final currentPeriodProvider = Provider<Statement?>((ref) {

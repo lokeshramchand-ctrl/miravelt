@@ -34,7 +34,8 @@ class JobsRepository {
         job = await get(jobId);
         networkErrors = 0;
       } on ApiException catch (e) {
-        final transient = e is ApiNetworkException || (e.statusCode != null && e.statusCode! >= 500);
+        // 401 here means the interceptor's refresh was inconclusive (a definitive failure signs the user out).
+        final transient = e is ApiNetworkException || e.statusCode == 401 || (e.statusCode != null && e.statusCode! >= 500);
         if (!transient || ++networkErrors > maxConsecutiveNetworkErrors) rethrow;
         await Future.delayed(interval);
         continue;

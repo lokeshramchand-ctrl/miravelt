@@ -80,6 +80,15 @@ void main() {
       expect(await tokens.readRefreshToken(), 'old-refresh');
     });
 
+    test('a rate-limited refresh (429) keeps the session', () async {
+      adapter.queue('GET', '/users/me', const FakeResponse(statusCode: 401, body: {'detail': 'expired'}));
+      refreshAdapter.queue('POST', '/auth/refresh', const FakeResponse(statusCode: 429, body: {'error': 'slow down'}));
+
+      await expectLater(client.get('/users/me'), throwsA(isA<ApiException>()));
+      expect(expired, 0);
+      expect(await tokens.readRefreshToken(), 'old-refresh');
+    });
+
     test('a rejected refresh token ends the session', () async {
       adapter.queue('GET', '/users/me', const FakeResponse(statusCode: 401, body: {'detail': 'expired'}));
       refreshAdapter.queue('POST', '/auth/refresh', const FakeResponse(statusCode: 401, body: {'detail': 'bad'}));
