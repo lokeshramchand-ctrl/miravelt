@@ -131,6 +131,19 @@ void main() {
       expect(jobs.single.progressPercent, 100);
     });
 
+    test('retries a 401 (inconclusive refresh) but gives up after repeated ones', () async {
+      for (var i = 0; i < 3; i++) {
+        adapter.queue('GET', '/jobs/job1', const FakeResponse(statusCode: 401, body: {'detail': 'x'}));
+      }
+      adapter.queue('GET', '/jobs/job1', FakeResponse(statusCode: 200, body: _job('COMPLETED', progress: 100)));
+      expect((await repo.poll('job1', interval: Duration.zero).toList()).single.progressPercent, 100);
+
+      for (var i = 0; i < 6; i++) {
+        adapter.queue('GET', '/jobs/job1', const FakeResponse(statusCode: 401, body: {'detail': 'x'}));
+      }
+      await expectLater(repo.poll('job1', interval: Duration.zero).toList(), throwsA(isA<ApiException>()));
+    });
+
     test('a job that never finishes errors out at the deadline instead of spinning forever', () async {
       for (var i = 0; i < 50; i++) {
         adapter.queue('GET', '/jobs/job1', FakeResponse(statusCode: 200, body: _job('RUNNING')));

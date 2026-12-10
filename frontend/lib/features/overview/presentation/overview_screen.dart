@@ -432,7 +432,8 @@ class _ProcessingPlaceholder extends ConsumerWidget {
         if (status == JobStatus.completed && previous?.valueOrNull?.status != JobStatus.completed) {
           alertUnusualSpendIfEnabled(ref, period.id);
         }
-        if (status == JobStatus.completed || status == JobStatus.failed) ref.invalidate(periodsProvider);
+        // A poll that ended in an error (deadline, repeated failures) re-reads the period instead of spinning forever.
+        if (status == JobStatus.completed || status == JobStatus.failed || next.hasError) ref.invalidate(periodsProvider);
       });
     }
     return Center(

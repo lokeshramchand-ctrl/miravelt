@@ -21,7 +21,11 @@ class UploadController extends Notifier<UploadState> {
   UploadState build() {
     // A different signed-in user starts with a clean upload state.
     ref.watch(signedInUserIdProvider);
-    ref.onDispose(() => _cancelToken?.cancel('Signed-in user changed'));
+    ref.onDispose(() {
+      _cancelToken?.cancel('Signed-in user changed');
+      _lastPath = _lastName = null;
+      _lastSize = null;
+    });
     return const UploadState();
   }
 
