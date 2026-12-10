@@ -1,7 +1,9 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
 
-router = APIRouter(prefix="/v1/observability", tags=["Observability & MLOps"])
+from core.jwt_auth import get_current_user
+
+router = APIRouter(prefix="/v1/observability", tags=["Observability & MLOps"], dependencies=[Depends(get_current_user)])
 
 @router.post("/drift/analyze")
 async def trigger_drift_analysis():

@@ -1,17 +1,28 @@
-from fastapi import APIRouter, HTTPException, Path
+from fastapi import APIRouter, Depends, HTTPException, Path
 from pydantic import BaseModel, Field
 
+from core.jwt_auth import get_current_user
+from core.security import validate_admin_key
 from memory.memory_manager import memory_manager
 from models.schemas import MerchantProfile
 from repositories.profile_repository import profile_repo
 
-router = APIRouter(prefix="/memory", tags=["Memory Engine"])
+# Merchant profiles are shared across every user, so reads need a signed-in
+# user and never return `aliases` (raw transaction text from other users), and
+# writes are operator-only: the client API key ships in every app binary.
+router = APIRouter(prefix="/memory", tags=["Memory Engine"], dependencies=[Depends(get_current_user)])
+_PUBLIC_PROFILE_EXCLUDE = {"aliases", "notes"}
 
 class MemoryUpdateRequest(BaseModel):
     canonical_name: str = Field(..., min_length=1, max_length=200)
     raw_text: str = Field(..., min_length=1, max_length=2000)
 
-@router.post("/update", response_model=MerchantProfile)
+@router.post(
+    "/update",
+    response_model=MerchantProfile,
+    response_model_exclude=_PUBLIC_PROFILE_EXCLUDE,
+    dependencies=[Depends(validate_admin_key)],
+)
 async def update_memory(request: MemoryUpdateRequest):
     """
     Ingests an entity encounter. Updates frequency and calculates state transitions.
@@ -22,7 +33,7 @@ async def update_memory(request: MemoryUpdateRequest):
     )
     return profile
 
-@router.get("/profile/{canonical_name}", response_model=MerchantProfile)
+@router.get("/profile/{canonical_name}", response_model=MerchantProfile, response_model_exclude=_PUBLIC_PROFILE_EXCLUDE)
 async def get_profile(canonical_name: str = Path(..., min_length=1, max_length=200)):
     """
     Fetches the complete memory profile of an entity.

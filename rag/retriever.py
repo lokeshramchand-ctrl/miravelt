@@ -28,12 +28,13 @@ class ContextRetriever:
             behavior = await db.behavior_patterns.find_one({"merchant_name": name}, {"_id": 0})
 
             # Fetch human feedback specifically targeting this merchant's predictions
-            cursor = db.feedback.find({"merchant_name": name}).sort("timestamp", -1).limit(3)
+            # Feedback comes from every user: project away who gave it and on
+            # which transaction, so the LLM can't repeat it to another user.
+            cursor = db.feedback.find(
+                {"merchant_name": name},
+                {"_id": 0, "prediction": 1, "corrected_category": 1, "is_correction": 1, "timestamp": 1},
+            ).sort("timestamp", -1).limit(3)
             feedback = [doc async for doc in cursor]
-
-            # Clean ObjectIds for JSON serialization
-            for f in feedback:
-                f.pop("_id", None)
 
             context_payloads.append({
                 "merchant_name": name,

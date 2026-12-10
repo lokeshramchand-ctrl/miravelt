@@ -46,7 +46,7 @@ async def categorize_transaction(
 class ResolveRequest(BaseModel):
     text: str = Field(..., min_length=1, max_length=2000)
 
-@router.post("/resolve", response_model=ResolutionResult)
+@router.post("/resolve", response_model=ResolutionResult, dependencies=[Depends(get_current_user)])
 async def resolve_transaction_merchant(request: ResolveRequest):
     """
     Phase 3 Endpoint: Takes a raw UPI/Bank transaction string and resolves it to a canonical merchant.
@@ -58,7 +58,9 @@ class MockModelPrediction(BaseModel):
     predicted_category: str = Field(..., min_length=1, max_length=100)
     raw_confidence: float = Field(..., ge=0.0, le=1.0)
 
-@router.post("/confidence/evaluate", response_model=ConfidenceEvaluation)
+@router.post(
+    "/confidence/evaluate", response_model=ConfidenceEvaluation, dependencies=[Depends(get_current_user)]
+)
 async def evaluate_prediction_confidence(request: MockModelPrediction):
     """
     Phase 5 Endpoint: Evaluates an upstream category prediction.

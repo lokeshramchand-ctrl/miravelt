@@ -191,10 +191,10 @@ completed_at: string|null
 ### `POST /v1/categorize` (API key + JWT, 50/min)
 Body: `{ text: string(1-2000) }` → `200 { merchant, category, confidence: number, transaction_id: string|null }`. Writes a standalone transaction doc as a side effect — **not** tied to any Statement, invisible to `/statements/*` endpoints.
 
-### `POST /v1/resolve` (API key only, no JWT)
+### `POST /v1/resolve` (API key + JWT)
 Body: `{ text: string(1-2000) }` → `200 { raw_text, cleaned_text, canonical_merchant, confidence: number, is_resolved: boolean, resolution_method: "exact_alias"|"substring"|"none" }`.
 
-### `POST /v1/confidence/evaluate` (API key only, no JWT)
+### `POST /v1/confidence/evaluate` (API key + JWT)
 Body: `{ predicted_category: string(1-100), raw_confidence: number(0-1) }` → `200 { raw_category, final_category: TransactionCategory, confidence, is_hallucination_risk: boolean, calibration_applied: "none"|"identity" }`. `final_category` forced to `"Unknown"` if invalid category or confidence < 0.5.
 
 `TransactionCategory` enum: `Food, Travel, Entertainment, Bills, Friends, Education, Healthcare, Subscription, Shopping, Utility, Income, Unknown`.
@@ -218,7 +218,7 @@ Requires the batch behavior-profiling pipeline to have run at least once, else `
 ### `GET /v1/analytics/trends/mom`
 No params (server "now" vs previous calendar month). → `200 { current_spend, previous_spend, mom_growth_percentage: number, trend: "up"|"down" }` (0 growth also reports `"down"`, strict `>0` check).
 
-### `POST /v1/analytics/anomaly/check` (API key only, no JWT — evaluated against a merchant's global profile, not user-scoped)
+### `POST /v1/analytics/anomaly/check` (API key + JWT — evaluated against a merchant's global profile, not user-scoped)
 **Query params** (not JSON body!): `merchant: string`, `amount: number`.
 → `200`, shape varies:
 ```jsonc
@@ -245,7 +245,7 @@ This is what the Transaction sheet's "Looks right" / "Wrong category" buttons ca
 
 - **`/memory`** (API key only, no JWT, not user-scoped) — shared cross-user merchant knowledge base.
 - **`/v1/pipelines`** (API key only) — operator-triggered batch maintenance jobs (behavior profiling, embedding sync, decay sweep, graph rebuild, clustering).
-- **`POST /v1/explain`** (`/v1/rag`, API key only, 20/min) — RAG explanation endpoint; `result` field is untyped/unread, not scoped to a specific stored transaction. Flag before building UI around it.
+- **`POST /v1/explain`** (`/v1/rag`, API key + JWT, 20/min) — RAG explanation endpoint; `result` field is untyped/unread, not scoped to a specific stored transaction. Flag before building UI around it.
 
 ## 9. System (unauthenticated)
 

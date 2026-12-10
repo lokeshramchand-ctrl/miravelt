@@ -78,6 +78,15 @@ def _code_sent_to(sent_emails, email: str) -> str:
     return re.search(r"is: ([A-Z2-9]{8})", body).group(1)
 
 
+def _register_and_token(client) -> dict:
+    """A fresh user's API key + bearer headers (token minted directly, like auth_user)."""
+    email = f"user_{uuid.uuid4().hex[:10]}@example.com"
+    res = client.post("/auth/register", json={"email": email, "password": "StrongPassword123!"}, headers=HEADERS)
+    assert res.status_code == 201, res.text
+    token, _ = create_access_token(res.json()["id"])
+    return {**HEADERS, "Authorization": f"Bearer {token}"}
+
+
 @pytest.fixture(scope="module")
 def auth_user(client):
     """Registers one throwaway user for this test module and mints its
@@ -191,10 +200,10 @@ def test_rate_limiter_defense(client, auth_headers):
     ("POS XX9912 STARBUCKS STORE 12", "cleaned_text"),
     ("IMPS/P2A/123456/ZOMATO MEDIA", "cleaned_text")
 ])
-def test_resolution_regex_engine(client, raw_string, expected_match):
+def test_resolution_regex_engine(client, auth_headers, raw_string, expected_match):
     """Tests the resolution engine against multiple transaction formats."""
     logger.info(f"Testing Resolution Engine with raw string: '{raw_string}'")
-    response = client.post("/v1/resolve", json={"text": raw_string}, headers=HEADERS)
+    response = client.post("/v1/resolve", json={"text": raw_string}, headers=auth_headers)
     assert response.status_code == 200
     assert expected_match in response.json()
 
@@ -301,34 +310,78 @@ def test_recurring_change_insights_detect_price_change_and_new_subscription():
 # PHASE 4: MEMORY ENGINE (STATE PROMOTION)
 # =====================================================================
 
-def test_memory_engine_lifecycle(client):
+def test_memory_engine_lifecycle(client, auth_headers, monkeypatch):
     """Tests the entire lifecycle from EPHEMERAL to TEMPORARY state in one flow."""
     unique_merchant = f"Target_{uuid.uuid4().hex[:6]}"
     payload = {"canonical_name": unique_merchant, "raw_text": f"paid {unique_merchant}"}
 
     logger.info(f"Testing Memory State Machine for new entity: {unique_merchant}")
 
+    # Writes to shared merchant memory are operator-only: a signed-in user
+    # holding just the app key is refused.
+    monkeypatch.setattr(settings, "ADMIN_API_KEY", "test-admin-key-for-memory")
+    assert client.post("/memory/update", json=payload, headers=auth_headers).status_code == 403
+    admin_headers = {**auth_headers, "X-Miravelt-Admin-Key": "test-admin-key-for-memory"}
+
     # Encounter 1: Should be EPHEMERAL
-    res1 = client.post("/memory/update", json=payload, headers=HEADERS)
+    res1 = client.post("/memory/update", json=payload, headers=admin_headers)
     assert res1.json()["memory_state"] == "EPHEMERAL"
     logger.info("Encounter 1: State logged as EPHEMERAL")
 
     # Encounter 2
-    client.post("/memory/update", json=payload, headers=HEADERS)
+    client.post("/memory/update", json=payload, headers=admin_headers)
 
     # Encounter 3: Should promote to TEMPORARY
-    res3 = client.post("/memory/update", json=payload, headers=HEADERS)
+    res3 = client.post("/memory/update", json=payload, headers=admin_headers)
     assert res3.json()["memory_state"] == "TEMPORARY"
     logger.info("Encounter 3: Successfully promoted to TEMPORARY")
+
+    # Reads need a signed-in user and never expose aliases (other users' raw text).
+    assert client.get(f"/memory/profile/{unique_merchant}", headers=HEADERS).status_code == 401
+    profile = client.get(f"/memory/profile/{unique_merchant}", headers=auth_headers)
+    assert profile.status_code == 200
+    assert "aliases" not in profile.json()
+    assert "aliases" not in res3.json()
+
+
+def test_devices_are_scoped_to_the_signed_in_user(client):
+    """Each user only ever sees and edits their own device list."""
+    owner = _register_and_token(client)
+    other = _register_and_token(client)
+
+    created = client.post("/devices", json={"device_id": "phone-1", "device_name": "Pixel"}, headers=owner)
+    assert created.status_code == 201, created.text
+    assert [d["device_id"] for d in client.get("/devices", headers=owner).json()] == ["phone-1"]
+
+    assert client.get("/devices", headers=other).json() == []
+    assert client.patch("/devices/phone-1", json={"is_trusted": True}, headers=other).status_code == 404
+    assert client.delete("/devices/phone-1", headers=other).status_code == 404
+    assert client.get("/devices", headers=owner).json()[0]["is_trusted"] is False
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "kwargs"),
+    [
+        ("post", "/v1/explain", {"json": {"transaction_text": "uber ride"}}),
+        ("post", "/v1/resolve", {"json": {"text": "uber ride"}}),
+        ("post", "/v1/confidence/evaluate", {"json": {"predicted_category": "Travel", "raw_confidence": 0.9}}),
+        ("post", "/v1/analytics/anomaly/check?merchant=Uber&amount=1", {}),
+        ("get", "/memory/state/Uber", {}),
+        ("post", "/v1/observability/drift/analyze", {}),
+    ],
+)
+def test_client_key_alone_is_not_enough(client, method, path, kwargs):
+    """The app key ships in every binary - every non-auth route also needs a user."""
+    assert getattr(client, method)(path, headers=HEADERS, **kwargs).status_code == 401
 
 # =====================================================================
 # PHASE 5: CONFIDENCE WALL
 # =====================================================================
 
-def test_confidence_evaluator_blocks_hallucinations(client):
+def test_confidence_evaluator_blocks_hallucinations(client, auth_headers):
     logger.info("Testing Confidence Wall with a risky prediction (40% confidence).")
     payload = {"predicted_category": "Travel", "raw_confidence": 0.40}
-    response = client.post("/v1/confidence/evaluate", json=payload, headers=HEADERS)
+    response = client.post("/v1/confidence/evaluate", json=payload, headers=auth_headers)
 
     data = response.json()
     assert data["final_category"] == "Unknown"
@@ -345,9 +398,9 @@ def test_analytics_categories_negative_days(client, auth_headers):
     # The API should gracefully handle it or Pydantic should catch it.
     assert response.status_code in [200, 422]
 
-def test_analytics_anomaly_check(client):
+def test_analytics_anomaly_check(client, auth_headers):
     logger.info("Testing Anomaly Detection (Z-Score) for unusual spending.")
-    response = client.post("/v1/analytics/anomaly/check?merchant=Uber&amount=99999", headers=HEADERS)
+    response = client.post("/v1/analytics/anomaly/check?merchant=Uber&amount=99999", headers=auth_headers)
     assert response.status_code == 200
     is_anomaly = response.json().get("is_anomaly")
     logger.info(f"Anomaly Engine flagged ₹99,999 Uber ride as anomaly: {is_anomaly}")
@@ -373,16 +426,16 @@ def test_feedback_triggers_retraining_queue(client, auth_headers):
 # PHASE 12 & 14: RAG & MLOPS
 # =====================================================================
 
-def test_rag_explanation_safety(client):
+def test_rag_explanation_safety(client, auth_headers):
     logger.info("Testing RAG Explainability Pipeline formatting.")
     payload = {"transaction_text": "Swiggy order", "target_question": "Why?"}
-    response = client.post("/v1/explain", json=payload, headers=HEADERS)
+    response = client.post("/v1/explain", json=payload, headers=auth_headers)
     assert response.status_code in [200, 404, 500]
 
-def test_observability_endpoints(client):
+def test_observability_endpoints(client, auth_headers):
     logger.info("Pinging Observability (Evidently AI) endpoints.")
-    res1 = client.post("/v1/observability/drift/analyze", headers=HEADERS)
-    res2 = client.get("/v1/observability/reports/latest", headers=HEADERS)
+    res1 = client.post("/v1/observability/drift/analyze", headers=auth_headers)
+    res2 = client.get("/v1/observability/reports/latest", headers=auth_headers)
     assert res1.status_code == 200
     assert res2.status_code in [200, 404]
     logger.info("MLOps endpoints are active and routing correctly.")

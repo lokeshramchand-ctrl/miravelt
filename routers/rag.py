@@ -1,12 +1,13 @@
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 
+from core.jwt_auth import get_current_user
 from core.rate_limiter import limiter
 from rag.context_builder import context_builder
 from rag.generator import explanation_generator
 from rag.retriever import context_retriever
 
-router = APIRouter(prefix="/v1", tags=["Explainability"])
+router = APIRouter(prefix="/v1", tags=["Explainability"], dependencies=[Depends(get_current_user)])
 
 class ExplainRequest(BaseModel):
     transaction_text: str = Field(..., min_length=1, max_length=2000)

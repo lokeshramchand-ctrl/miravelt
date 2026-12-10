@@ -29,17 +29,17 @@ All endpoints are served by the single FastAPI app defined in `app.py`. Base pat
 | GET | `/statements/{id}/insights` | `routers/statements.py` | Both | global | Read the statement's precomputed AI insights |
 | GET | `/jobs/{id}` | `routers/jobs.py` | Both | global | Poll a background job's status/progress/error |
 | POST | `/v1/categorize` | `routers/v1.py` | Both | 50/min | Rule-engine categorize + persist (attributed to the caller); returns `transaction_id` |
-| POST | `/v1/resolve` | `routers/v1.py` | API key | global | Resolve noisy bank text to canonical merchant |
-| POST | `/v1/confidence/evaluate` | `routers/v1.py` | API key | global | Apply the confidence wall to an upstream prediction |
-| POST | `/memory/update` | `routers/memory.py` | API key | global | Record an entity encounter, run state machine |
-| GET | `/memory/profile/{canonical_name}` | `routers/memory.py` | API key | global | Fetch full merchant memory profile |
-| GET | `/memory/state/{canonical_name}` | `routers/memory.py` | API key | global | Fetch just memory state + frequency |
+| POST | `/v1/resolve` | `routers/v1.py` | API key + JWT | global | Resolve noisy bank text to canonical merchant |
+| POST | `/v1/confidence/evaluate` | `routers/v1.py` | API key + JWT | global | Apply the confidence wall to an upstream prediction |
+| POST | `/memory/update` | `routers/memory.py` | API key + JWT + admin key | global | Record an entity encounter, run state machine |
+| GET | `/memory/profile/{canonical_name}` | `routers/memory.py` | API key + JWT | global | Fetch merchant memory profile (without `aliases`/`notes`) |
+| GET | `/memory/state/{canonical_name}` | `routers/memory.py` | API key + JWT | global | Fetch just memory state + frequency |
 | GET | `/v1/analytics/patterns/categories` | `routers/analytics.py` | Both | global | Spend breakdown by category over a lookback window, scoped to the caller |
 | GET | `/v1/analytics/patterns/merchants` | `routers/analytics.py` | Both | global | Top merchants by visit frequency, scoped to the caller |
 | GET | `/v1/analytics/subscriptions` | `routers/analytics.py` | Both | global | Detected recurring subscriptions + monthly burn, scoped to the caller |
 | GET | `/v1/analytics/trends/mom` | `routers/analytics.py` | Both | global | Month-over-month spend growth, scoped to the caller |
-| POST | `/v1/analytics/anomaly/check` | `routers/analytics.py` | API key | global | Z-score anomaly check for a transaction amount (merchant-global, not user-scoped) |
-| POST | `/v1/explain` | `routers/rag.py` | API key | global | Grounded RAG explanation of a transaction |
+| POST | `/v1/analytics/anomaly/check` | `routers/analytics.py` | API key + JWT | global | Z-score anomaly check for a transaction amount (merchant-global, not user-scoped) |
+| POST | `/v1/explain` | `routers/rag.py` | API key + JWT | global | Grounded RAG explanation of a transaction |
 | POST | `/v1/feedback/` | `feedback/api_router.py` | Both | global | Submit human correction feedback (attributed to the caller); joins back to `merchant_name` |
 | POST | `/v1/pipelines/behavior/run`, `/run-all` | `routers/pipelines.py` | API key | global | Phase 6 behavior profiling (single merchant / all) |
 | POST | `/v1/pipelines/embeddings/sync` | `routers/pipelines.py` | API key | global | Phase 7 embedding generation + Milvus write |
@@ -47,8 +47,8 @@ All endpoints are served by the single FastAPI app defined in `app.py`. Base pat
 | POST | `/v1/pipelines/graph/build` | `routers/pipelines.py` | API key | global | Phase 13 knowledge graph rebuild |
 | GET | `/v1/pipelines/graph/neighborhood/{merchant_name}` | `routers/pipelines.py` | API key | global | Ego-graph around a merchant |
 | POST | `/v1/pipelines/clustering/run` | `routers/pipelines.py` | API key | global | Phase 8 UMAP + HDBSCAN discovery pipeline |
-| POST | `/v1/observability/drift/analyze` | `routers/observability.py` | API key | global | Stub: "triggers" drift analysis |
-| GET | `/v1/observability/reports/latest` | `routers/observability.py` | API key | global | Stub: always 404, no report generation exists |
+| POST | `/v1/observability/drift/analyze` | `routers/observability.py` | API key + JWT | global | Stub: "triggers" drift analysis |
+| GET | `/v1/observability/reports/latest` | `routers/observability.py` | API key + JWT | global | Stub: always 404, no report generation exists |
 
 > **Previously** there were two `POST /v1/categorize` routes — the real implementation in `routers/v1.py` and a dead inline stub in `app.py` that carried the intended `50/min` rate limit. The stub is removed and its rate limit now lives on the real handler (see [Known Issues §16.3](./16-known-issues-tech-debt.md#163-medium-previously-disconnected-features-dead-code-silent-no-ops--fixed)).
 

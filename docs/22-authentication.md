@@ -27,10 +27,13 @@ The API-key dependency is attached via `dependencies=[...]` (its return value is
 | `POST /v1/categorize` | ✅ | ✅ | Persists a transaction attributed to `current_user.id` |
 | `GET /v1/analytics/patterns/categories`, `/patterns/merchants`, `/subscriptions`, `/trends/mom` | ✅ | ✅ | All query transactions scoped to `current_user.id` (previously a hardcoded `TEST_USER = "user_123"` — see [16 · Known Issues](./16-known-issues-tech-debt.md)) |
 | `POST /v1/feedback/` | ✅ | ✅ | Attributes feedback to `current_user.id` instead of the previous default `"system_user"` |
-| `POST /v1/resolve`, `POST /v1/confidence/evaluate`, `POST /v1/explain` | ✅ | — | Stateless utilities / RAG over the shared merchant knowledge base — not scoped to one user's data |
-| `POST /v1/analytics/anomaly/check` | ✅ | — | Evaluates a merchant/amount pair against that merchant's global behavioral profile, not any one user's history |
-| `/memory/*` | ✅ | — | Merchant profiles are a shared knowledge base, not per-user data |
-| `/v1/pipelines/*`, `/v1/observability/*` | ✅ | — | Batch/admin operations with no per-user semantics |
+| `POST /v1/resolve`, `POST /v1/confidence/evaluate`, `POST /v1/explain` | ✅ | ✅ | Utilities / RAG over the shared merchant knowledge base. Login is required anyway (the app key is extractable); RAG context never includes who gave feedback or on which transaction |
+| `POST /v1/analytics/anomaly/check` | ✅ | ✅ | Evaluates a merchant/amount pair against that merchant's global behavioral profile, not any one user's history |
+| `GET /memory/profile/*`, `GET /memory/state/*` | ✅ | ✅ | Shared merchant profiles; `aliases` and `notes` (raw text from other users) are never returned |
+| `POST /memory/update` | ✅ | ✅ + admin key | Writes shared merchant state, so it is operator-only |
+| `/devices*` | ✅ | ✅ | Devices live inside the caller's own user document; another user's `device_id` is a 404 |
+| `/v1/observability/*` | ✅ | ✅ | Stubs |
+| `/v1/pipelines/*` | ✅ | admin key | Batch/admin operations with no per-user semantics |
 
 ## 22.3 Token design
 

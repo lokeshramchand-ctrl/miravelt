@@ -69,10 +69,10 @@ async def get_mom_trends(current_user: User = Depends(get_current_user)):
     now = datetime.now(UTC)
     return await trend_analyzer.calculate_mom_growth(current_user.id, now.month, now.year)
 
-@router.post("/anomaly/check")
+@router.post("/anomaly/check", dependencies=[Depends(get_current_user)])
 async def check_anomaly(merchant: str, amount: float):
     """Real-time evaluation for the transaction ingestion pipeline. Not
     user-scoped (a merchant/amount pair is evaluated against that merchant's
-    global behavioral profile, not any one user's history) - API-key auth
-    only, like /v1/resolve and /v1/confidence/evaluate."""
+    global behavioral profile, not any one user's history), but still needs
+    a signed-in user like every other non-auth route."""
     return await anomaly_detector.flag_transaction(merchant, amount)

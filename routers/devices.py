@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 
 from core.jwt_auth import get_current_user
+from models.schemas import DeviceSession, User
 from repositories.refresh_token_repository import refresh_token_repo
 from repositories.user_repository import user_repo
 
@@ -35,12 +36,10 @@ class TrustDeviceRequest(BaseModel):
 @router.post("", response_model=DeviceInfo, status_code=status.HTTP_201_CREATED)
 async def register_device(
     payload: RegisterDeviceRequest,
-    current_user = Depends(get_current_user)
+    current_user: User = Depends(get_current_user)
 ):
     """Register a new device for the current user."""
-    user = await user_repo.get_by_id(current_user["sub"])
-    if not user:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+    user = current_user
 
     # Check if device already registered
     for device in user.devices:
@@ -51,7 +50,6 @@ async def register_device(
             )
 
     # Create new device session
-    from models.schemas import DeviceSession
     new_device = DeviceSession(
         device_id=payload.device_id,
         device_name=payload.device_name,
@@ -76,11 +74,9 @@ async def register_device(
 
 
 @router.get("", response_model=list[DeviceInfo])
-async def list_devices(current_user = Depends(get_current_user)):
+async def list_devices(current_user: User = Depends(get_current_user)):
     """List all registered devices for the current user."""
-    user = await user_repo.get_by_id(current_user["sub"])
-    if not user:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+    user = current_user
 
     return [
         DeviceInfo(
@@ -100,12 +96,10 @@ async def list_devices(current_user = Depends(get_current_user)):
 async def update_device(
     device_id: str,
     payload: TrustDeviceRequest,
-    current_user = Depends(get_current_user)
+    current_user: User = Depends(get_current_user)
 ):
     """Update device trust status."""
-    user = await user_repo.get_by_id(current_user["sub"])
-    if not user:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+    user = current_user
 
     device = next((d for d in user.devices if d.device_id == device_id), None)
     if not device:
@@ -129,12 +123,10 @@ async def update_device(
 @router.delete("/{device_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def revoke_device(
     device_id: str,
-    current_user = Depends(get_current_user)
+    current_user: User = Depends(get_current_user)
 ):
     """Revoke a device and all its active sessions."""
-    user = await user_repo.get_by_id(current_user["sub"])
-    if not user:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+    user = current_user
 
     device = next((d for d in user.devices if d.device_id == device_id), None)
     if not device:
