@@ -119,6 +119,9 @@ async def toggle_user_active(
     """Enable or disable a user account. Requires admin scope."""
     from repositories.user_repository import user_repo
 
+    if user_id == current_user.id and not active:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="You cannot deactivate your own account")
+
     user = await user_repo.get_by_id(user_id)
     if not user:
         raise HTTPException(
@@ -184,6 +187,9 @@ async def delete_user(
     Data is retained for compliance/audit; set GDPR_HARD_DELETE for true removal.
     """
     from repositories.user_repository import user_repo
+
+    if user_id == current_user.id:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="You cannot delete your own account")
 
     user = await user_repo.get_by_id(user_id)
     if not user:

@@ -128,6 +128,11 @@ def test_health_check(client):
     assert data["status"] in ["healthy", "degraded"]
     logger.info(f"Health status: {data['status'].upper()}")
 
+def test_categorize_malformed_amount_does_not_500(client, auth_headers):
+    for text in ("swiggy \u20b9 .", "swiggy \u20b9,", "swiggy \u20b91.2.3"):
+        response = client.post("/v1/categorize", json={"text": text}, headers=auth_headers)
+        assert response.status_code == 200, (text, response.text)
+
 def test_security_missing_key(client):
     logger.info("Testing security bypass: Missing API Key.")
     response = client.post("/v1/categorize", json={"text": "swiggy"})
@@ -1331,13 +1336,36 @@ def test_statement_upload_rejects_unsupported_statement(client, auth_user):
     response = client.post("/statements/upload", files=files, headers=_auth_headers_no_content_type(auth_user))
     assert response.status_code == 422
 
-def test_statement_delete_cascades(client, auth_user):
+def test_statement_upload_dispatch_failure_leaves_deletable_failed_statement(client, auth_user, monkeypatch):
+    from tasks import statement_tasks
+    def _boom(*args, **kwargs):
+        raise RuntimeError("broker down")
+    monkeypatch.setattr(statement_tasks.process_statement_task, "delay", _boom)
+    headers = _auth_headers_no_content_type(auth_user)
+    before = {s["id"] for s in client.get("/statements", headers=headers).json()["items"]}
+
+    assert _upload_mock_statement(client, auth_user).status_code == 503
+
+    created = [s for s in client.get("/statements", headers=headers).json()["items"] if s["id"] not in before]
+    assert len(created) == 1 and created[0]["processing_status"] == "FAILED"
+    assert client.delete(f"/statements/{created[0]['id']}", headers=headers).status_code == 204
+
+def test_statement_delete_cascades(client, auth_user, monkeypatch):
     """Uses its own upload (not the shared processed_statement fixture, which
     other tests still depend on) since this test destroys its statement."""
     logger.info("Testing DELETE /statements/{id} cascades to transactions and the job.")
+    from tasks import statement_tasks
+    monkeypatch.setattr(statement_tasks.process_statement_task, "delay", lambda *a, **k: None)  # no worker races the 409
     upload_res = _upload_mock_statement(client, auth_user)
     statement_id = upload_res.json()["statement_id"]
     headers = _auth_headers_no_content_type(auth_user)
+
+    # Still PENDING (no Celery worker here): deleting mid-processing is refused.
+    assert client.delete(f"/statements/{statement_id}", headers=headers).status_code == 409
+
+    with open(MOCK_STATEMENT_PATH, "rb") as f:
+        full_text = statement_parser.extract_text(f.read(), None)
+    client.portal.call(statement_service.process_statement, statement_id, upload_res.json()["job_id"], full_text)
 
     delete_res = client.delete(f"/statements/{statement_id}", headers=headers)
     assert delete_res.status_code == 204

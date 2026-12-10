@@ -26,7 +26,7 @@ async def categorize_transaction(
     # prometheus_fastapi_instrumentator (see app.py) - no need to hand-roll it here.
     amount = 0.0
     text_content = payload.text
-    amount_match = re.search(r'₹\s*([0-9.,]+)', text_content)
+    amount_match = re.search(r'₹\s*(\d[\d,]*(?:\.\d+)?|\.\d+)', text_content)
     if amount_match:
         amount = float(amount_match.group(1).replace(',', ''))
 

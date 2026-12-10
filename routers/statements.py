@@ -162,23 +162,31 @@ async def upload_statement(
         )
     )
 
-    job = await job_repo.create(
-        Job(
-            user_id=current_user.id,
-            job_type=JobType.STATEMENT_PROCESSING,
-            resource_type="statement",
-            resource_id=statement.id,
-        )
-    )
-    await statement_repo.set_job(statement.id, job.id)
-
+    job = None
     try:
-        statement_tasks.process_statement_task.delay(statement.id, job.id, full_text)
+        job = await job_repo.create(
+            Job(
+                user_id=current_user.id,
+                job_type=JobType.STATEMENT_PROCESSING,
+                resource_type="statement",
+                resource_id=statement.id,
+            )
+        )
+        await statement_repo.set_job(statement.id, job.id)
+        await asyncio.to_thread(
+            statement_tasks.process_statement_task.delay, statement.id, job.id, full_text
+        )
     except Exception as e:
-        # Broker unreachable - don't leave the client polling a job nothing
-        # will ever pick up. The Statement/Job docs already exist, so retry
-        # is on the caller (re-upload), not automatic here.
-        logger.exception("Could not dispatch statement %s for processing - broker unreachable.", statement.id)
+        # Broker (or Mongo) failed - don't leave the client polling a job nothing
+        # will ever pick up. Retry is on the caller (re-upload), not automatic.
+        logger.exception("Could not dispatch statement %s for processing.", statement.id)
+        # Fail the docs now so the statement is deletable (DELETE 409s while PENDING).
+        try:
+            await statement_repo.mark_failed(statement.id, "Processing queue unavailable")
+            if job:
+                await job_repo.mark_failed(job.id, "Processing queue unavailable")
+        except Exception:
+            logger.exception("Could not mark statement %s failed after dispatch error.", statement.id)
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Processing queue is currently unavailable. Please try again shortly.",
@@ -226,6 +234,9 @@ async def delete_statement(statement_id: str, current_user: User = Depends(get_c
     behavior_patterns or Milvus vectors - those are a shared, cross-
     statement/cross-user merchant knowledge base, not this statement's data."""
     statement = await _get_owned_statement(statement_id, current_user)
+    # No linked job means dispatch never started, so nothing can write to it: stay deletable.
+    if statement.current_job_id and statement.processing_status in (StatementStatus.PENDING, StatementStatus.PROCESSING):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Statement is still processing")
 
     await transaction_repo.delete_for_statement(statement_id)
     await job_repo.delete_for_resource(statement_id)

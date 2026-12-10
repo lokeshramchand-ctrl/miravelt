@@ -149,7 +149,7 @@ async def login(request: Request, payload: LoginRequest, background_tasks: Backg
     # many IPs; this per-email budget can. Counted for unknown emails too, so
     # hitting it reveals nothing about whether an account exists.
     failure_key = _login_failure_key(payload.email)
-    if not limiter.limiter.test(_LOGIN_FAILURE_LIMIT, "login-failure", failure_key):
+    if not await asyncio.to_thread(limiter.limiter.test, _LOGIN_FAILURE_LIMIT, "login-failure", failure_key):
         security_event(request, "login_locked", logging.WARNING, account=failure_key[:16])
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
@@ -166,11 +166,11 @@ async def login(request: Request, payload: LoginRequest, background_tasks: Backg
     )
 
     if user is None or not password_ok:
-        limiter.limiter.hit(_LOGIN_FAILURE_LIMIT, "login-failure", failure_key)
+        await asyncio.to_thread(limiter.limiter.hit, _LOGIN_FAILURE_LIMIT, "login-failure", failure_key)
         security_event(request, "login_failed", logging.WARNING, account=failure_key[:16], known_user=user is not None)
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid email or password")
 
-    limiter.limiter.clear(_LOGIN_FAILURE_LIMIT, "login-failure", failure_key)
+    await asyncio.to_thread(limiter.limiter.clear, _LOGIN_FAILURE_LIMIT, "login-failure", failure_key)
 
     if not user.is_active:
         security_event(request, "login_disabled_account", logging.WARNING, user_id=user.id)
@@ -352,5 +352,5 @@ async def reset_password(request: Request, payload: ResetPasswordRequest):
         },
     )
     await refresh_token_repo.revoke_all_for_user(user.id)
-    limiter.limiter.clear(_LOGIN_FAILURE_LIMIT, "login-failure", _login_failure_key(payload.email))
+    await asyncio.to_thread(limiter.limiter.clear, _LOGIN_FAILURE_LIMIT, "login-failure", _login_failure_key(payload.email))
     security_event(request, "password_reset", logging.WARNING, user_id=user.id)
