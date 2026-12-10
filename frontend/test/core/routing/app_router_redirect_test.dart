@@ -43,6 +43,19 @@ void main() {
     expect(await launch(tester, () async => const AuthState.unauthenticated()), '/login');
   });
 
+  testWidgets('a failed sign-in attempt stays on the login form, not the splash', (tester) async {
+    final container = ProviderContainer(overrides: [
+      authControllerProvider.overrideWith(() => _FakeAuth(() async => throw const ApiNetworkException('offline'))),
+    ]);
+    addTearDown(container.dispose);
+    final router = container.read(appRouterProvider);
+    await tester.pumpWidget(UncontrolledProviderScope(container: container, child: MaterialApp.router(routerConfig: router)));
+    await tester.pump(const Duration(milliseconds: 100));
+    router.go('/login');
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(router.routeInformationProvider.value.uri.path, '/login');
+  });
+
   testWidgets('session could not be checked (offline) -> stays on the splash, not login', (tester) async {
     expect(await launch(tester, () async => throw const ApiNetworkException('offline')), '/splash');
   });
