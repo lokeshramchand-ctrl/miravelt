@@ -40,9 +40,9 @@ class RegularityStrip extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(startLabel, style: AppTypography.meta115.copyWith(color: AppColors.onLightFaint)),
-            Text(centerLabel, style: AppTypography.meta115.copyWith(color: AppColors.onLightFaint)),
-            Text(endLabel, style: AppTypography.meta115.copyWith(color: AppColors.onLightFaint)),
+            Text(startLabel, style: AppTypography.caption.copyWith(color: AppColors.textMuted)),
+            Text(centerLabel, style: AppTypography.captionStrong.copyWith(color: AppColors.textMuted)),
+            Text(endLabel, style: AppTypography.caption.copyWith(color: AppColors.textMuted)),
           ],
         ),
       ],
@@ -53,16 +53,16 @@ class RegularityStrip extends StatelessWidget {
     return switch (state) {
       RegularitySegmentState.paid => Container(
           height: 22,
-          decoration: BoxDecoration(color: color.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(6)),
+          decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(6)),
         ),
       RegularitySegmentState.skipped => Container(
           height: 22,
-          decoration: BoxDecoration(color: AppColors.skeletonHighlight, borderRadius: BorderRadius.circular(6)),
+          decoration: BoxDecoration(color: AppColors.surface3, borderRadius: BorderRadius.circular(6)),
         ),
       RegularitySegmentState.upcoming => Container(
           height: 22,
           decoration: BoxDecoration(
-            border: Border.all(color: color, style: BorderStyle.solid, width: 1.2),
+            border: Border.all(color: color, style: BorderStyle.solid, width: 1.5),
             borderRadius: BorderRadius.circular(6),
           ),
         ),

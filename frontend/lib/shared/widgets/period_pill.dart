@@ -26,8 +26,8 @@ class PeriodPill extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
               decoration: BoxDecoration(
-                color: AppColors.ink800,
-                border: Border.all(color: AppColors.hairlineDark),
+                color: AppColors.surface2,
+                border: Border.all(color: AppColors.hairline),
                 borderRadius: BorderRadius.circular(100),
               ),
               child: Row(
@@ -35,9 +35,9 @@ class PeriodPill extends StatelessWidget {
                 children: [
                   Container(width: 6, height: 6, decoration: BoxDecoration(color: AppColors.accent, shape: BoxShape.circle)),
                   const SizedBox(width: 8),
-                  Text(label, style: AppTypography.buttonLabel14.copyWith(color: AppColors.onDark)),
+                  Text(label, style: AppTypography.button.copyWith(color: AppColors.text)),
                   const SizedBox(width: 4),
-                  Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: AppColors.onDark),
+                  Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: AppColors.text),
                 ],
               ),
             ),

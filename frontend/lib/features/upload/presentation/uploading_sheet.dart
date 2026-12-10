@@ -21,7 +21,6 @@ Future<void> startUploadFlow(BuildContext context, WidgetRef ref) async {
   ref.read(uploadControllerProvider.notifier).reset();
   await showMiraveltSheet<void>(
     context,
-    dark: true,
     child: const _UploadingSheetBody(),
   );
 }
@@ -99,8 +98,8 @@ class _UploadingSheetBodyState extends ConsumerState<_UploadingSheetBody> {
               width: 42,
               height: 42,
               alignment: Alignment.center,
-              decoration: BoxDecoration(color: AppColors.ink700, border: Border.all(color: AppColors.hairlineDark), borderRadius: BorderRadius.circular(AppRadius.field)),
-              child: Text('PDF', style: AppTypography.badge10.copyWith(color: AppColors.onDarkMuted)),
+              decoration: BoxDecoration(color: AppColors.surface3, border: Border.all(color: AppColors.hairline), borderRadius: BorderRadius.circular(AppRadius.field)),
+              child: Text('PDF', style: AppTypography.badge.copyWith(color: AppColors.textMuted)),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -108,16 +107,16 @@ class _UploadingSheetBodyState extends ConsumerState<_UploadingSheetBody> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(state.fileName ?? '', style: AppTypography.rowLabel14.copyWith(color: AppColors.onDark), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  Text(state.fileName ?? '', style: AppTypography.label.copyWith(color: AppColors.text), maxLines: 1, overflow: TextOverflow.ellipsis),
                   const SizedBox(height: 2),
-                  Text(sizeLabel, style: AppTypography.meta115.copyWith(color: AppColors.onDarkFaint)),
+                  Text(sizeLabel, style: AppTypography.caption.copyWith(color: AppColors.textFaint)),
                 ],
               ),
             ),
             if (state.stage == UploadStage.uploading)
               IconButton(
                 tooltip: 'Cancel upload',
-                icon: Icon(Icons.close_rounded, color: AppColors.onDarkFaint, size: 18),
+                icon: Icon(Icons.close_rounded, color: AppColors.textFaint, size: 18),
                 onPressed: () {
                   controller.cancel();
                   Navigator.of(context).pop();
@@ -131,22 +130,22 @@ class _UploadingSheetBodyState extends ConsumerState<_UploadingSheetBody> {
           const SizedBox(height: 8),
           Text(
             'UPLOADING · ${state.progressPercent.round()}%',
-            style: AppTypography.meta115.copyWith(color: AppColors.onDarkMuted),
+            style: AppTypography.caption.copyWith(color: AppColors.textMuted),
           ),
           const SizedBox(height: 20),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
-            decoration: BoxDecoration(border: Border.all(color: AppColors.hairlineDark), borderRadius: BorderRadius.circular(14)),
+            decoration: BoxDecoration(border: Border.all(color: AppColors.hairline), borderRadius: BorderRadius.circular(14)),
             child: Text(
               "Encrypted PDF? We'll ask for the password before parsing - it is never stored.",
-              style: AppTypography.footnote12.copyWith(color: AppColors.onDarkMuted),
+              style: AppTypography.caption.copyWith(color: AppColors.textMuted),
             ),
           ),
           const SizedBox(height: 18),
           SecondaryPillButton(
             label: 'Cancel upload',
-            foreground: AppColors.onDarkMuted,
-            borderColor: AppColors.hairlineDark,
+            foreground: AppColors.textMuted,
+            borderColor: AppColors.hairline,
             onPressed: () {
               controller.cancel();
               Navigator.of(context).pop();
@@ -155,7 +154,7 @@ class _UploadingSheetBodyState extends ConsumerState<_UploadingSheetBody> {
         ] else if (state.stage == UploadStage.recognized) ...[
           Container(
             padding: const EdgeInsets.all(15),
-            decoration: BoxDecoration(color: AppColors.ink800, border: Border.all(color: AppColors.hairlineDark), borderRadius: BorderRadius.circular(16)),
+            decoration: BoxDecoration(color: AppColors.surface2, border: Border.all(color: AppColors.hairline), borderRadius: BorderRadius.circular(16)),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -166,12 +165,12 @@ class _UploadingSheetBodyState extends ConsumerState<_UploadingSheetBody> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text('Recognised as a Google Pay statement', style: AppTypography.rowLabel14.copyWith(color: AppColors.onDark)),
+                      Text('Recognised as a Google Pay statement', style: AppTypography.label.copyWith(color: AppColors.text)),
                       if (state.statement != null) ...[
                         const SizedBox(height: 6),
                         Text(
                           _summaryLine(state),
-                          style: AppTypography.meta115.copyWith(color: AppColors.onDarkMuted),
+                          style: AppTypography.caption.copyWith(color: AppColors.textMuted),
                         ),
                       ],
                     ],
@@ -186,22 +185,15 @@ class _UploadingSheetBodyState extends ConsumerState<_UploadingSheetBody> {
             decoration: BoxDecoration(color: AppColors.amberTint, borderRadius: BorderRadius.circular(14)),
             child: Text(
               state.errorMessage ?? 'This PDF needs a password.',
-              style: AppTypography.footnote12.copyWith(color: AppColors.amberTextOnTint),
+              style: AppTypography.caption.copyWith(color: AppColors.amberInk),
             ),
           ),
           const SizedBox(height: 14),
           TextField(
             controller: _passwordController,
             obscureText: true,
-            style: AppTypography.body14.copyWith(color: AppColors.onDark),
-            decoration: InputDecoration(
-              hintText: 'PDF password',
-              hintStyle: AppTypography.body14.copyWith(color: AppColors.onDarkFaint),
-              filled: true,
-              fillColor: AppColors.ink800,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-            ),
+            style: AppTypography.body.copyWith(color: AppColors.text),
+            decoration: const InputDecoration(hintText: 'PDF password'),
           ),
           const SizedBox(height: 14),
           PrimaryPillButton(

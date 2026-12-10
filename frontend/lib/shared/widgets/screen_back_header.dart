@@ -20,28 +20,26 @@ class ScreenBackHeader extends StatelessWidget {
     this.title,
     this.centerTitle,
     this.titleStyle,
-    this.dark = true,
     this.onBack,
   }) : assert(title == null || centerTitle == null, 'Pass either title or centerTitle, not both.');
 
   final String? title;
   final String? centerTitle;
   final TextStyle? titleStyle;
-  final bool dark;
   final VoidCallback? onBack;
 
   @override
   Widget build(BuildContext context) {
-    final color = dark ? AppColors.onDark : AppColors.onLight;
+    final color = AppColors.text;
     final backButton = IconButton(
-      padding: EdgeInsets.zero,
       tooltip: 'Back',
-      icon: Icon(Icons.arrow_back_ios_new_rounded, size: 18, color: color),
+      style: IconButton.styleFrom(backgroundColor: AppColors.surface2, fixedSize: const Size(44, 44)),
+      icon: Icon(Icons.arrow_back_rounded, size: 22, color: color),
       onPressed: onBack ?? () => context.pop(),
     );
 
     if (centerTitle != null) {
-      final mutedColor = dark ? AppColors.onDarkMuted : AppColors.onLightMuted;
+      final mutedColor = AppColors.text;
       return Row(
         children: [
           backButton,
@@ -49,10 +47,10 @@ class ScreenBackHeader extends StatelessWidget {
             child: Text(
               centerTitle!,
               textAlign: TextAlign.center,
-              style: (titleStyle ?? AppTypography.buttonLabel13).copyWith(color: mutedColor),
+              style: (titleStyle ?? AppTypography.headline).copyWith(color: mutedColor),
             ),
           ),
-          const SizedBox(width: 48),
+          const SizedBox(width: 44),
         ],
       );
     }
@@ -61,8 +59,8 @@ class ScreenBackHeader extends StatelessWidget {
       children: [
         backButton,
         if (title != null) ...[
-          const SizedBox(width: 4),
-          Text(title!, style: (titleStyle ?? AppTypography.navTitle15).copyWith(color: color)),
+          const SizedBox(width: 12),
+          Text(title!, style: (titleStyle ?? AppTypography.headline).copyWith(color: color)),
         ],
       ],
     );

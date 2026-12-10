@@ -14,6 +14,8 @@ flutter run --dart-define=MIRAVELT_API_KEY=your-api-key-here
 flutter analyze                          # should report no issues
 flutter test                              # full widget/unit suite
 flutter test test/features/auth/login_screen_test.dart   # single test file
+flutter run -d chrome -t tool/preview_main.dart   # design preview: real UI, canned sample data, no backend
+                                         # (?theme=light|dark, ?signedOut=1, ?empty=1 in the URL)
 flutter build apk --release \
   --dart-define=MIRAVELT_API_BASE_URL=https://your-production-host \
   --dart-define=MIRAVELT_API_KEY=your-production-api-key
@@ -97,8 +99,10 @@ rerun it rather than hand-editing the bitmaps. The source is a flat mark on a so
 (no real alpha); the script keys the near-black out to transparency before compositing. It writes
 the iOS `AppIcon.appiconset` slots flattened onto `#0D0F15` (iOS rejects alpha in app icons), plus
 Android's adaptive layers (`mipmap-anydpi-v26` + `ic_launcher_foreground.png`, art kept inside the
-66dp safe zone) and the legacy/round bitmaps. The background colour is `AppColors.ink900`,
-duplicated in `values/ic_launcher_background.xml` - keep the two in sync. The admin-dashboard's
+66dp safe zone) and the legacy/round bitmaps. The background colour is `#0D0F15` (the original
+ink, close to the dark theme's `AppColors.bg`), duplicated in `values/ic_launcher_background.xml` -
+keep the two in sync. The launch window itself uses `@color/launch_background`, light in `values/`
+and dark in `values-night/`, matching each palette's `AppColors.bg`. The admin-dashboard's
 favicon set is generated from the same `assets/Frame.png` by
 `admin-dashboard/tool/generate_favicons.py`.
 

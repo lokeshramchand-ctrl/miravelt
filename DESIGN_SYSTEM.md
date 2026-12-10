@@ -1,163 +1,169 @@
 # Design System
 
 How the Miravelt mobile app (`frontend/`) looks, and the rules that keep it consistent. This file
-describes the system **as implemented in code**; `frontend/docs/DESIGN_SPEC.md` is the
-screen-by-screen spec it was built from (source: the Claude Design project for "Miravelt Mobile App
-v2"). When the two disagree, the code is what ships and the difference is listed in
-[§9 Known gaps](#9-known-gaps).
+describes the system **as implemented in code**. `frontend/docs/DESIGN_SPEC.md` is the original
+screen-by-screen spec ("Miravelt Mobile App v2"). The v3 redesign below replaced its visual layer
+(two fixed ink/paper surfaces, all-caps micro labels, floating pill nav) but kept its content,
+screens and data rules. Where the two disagree, this file and the code win.
 
 All tokens live in `frontend/lib/core/theme/`. Shared components live in
 `frontend/lib/shared/widgets/`. Never hard-code a colour, radius, or text style in a screen when a
-token exists - add a token instead.
+token exists - add a token instead. To review screens without a device or backend, run the design
+preview: `flutter run -d chrome -t tool/preview_main.dart` (canned sample data; URL flags
+`?theme=light|dark`, `?signedOut=1`, `?empty=1`).
 
 ## 1. Principles
 
-- **Dark money surfaces, light reading surfaces, one luminous accent.** Headers, hero numbers,
-  sheets and system states sit on *ink* (near-black). Lists, breakdowns and reading content sit on
-  *paper* (near-white). A screen chooses its surface explicitly - this is a fixed two-surface
-  design, not a global light/dark palette swap.
-- **Numbers are the product.** Amounts use Space Grotesk with tabular figures everywhere so columns
-  of money align. Currency is always `₹` with Indian grouping (`₹80,634`) and a true minus sign
-  before the symbol (`−₹4,500`).
-- **Colour is never the only signal.** Direction is carried by sign and glyph (`▲`, `↓`, `+`/`−`)
-  as well as rose/accent.
+- **One theme at a time, applied everywhere.** Light and Dark are full palettes; the Theme setting
+  (Light / Dark / Auto) recolours every screen. There are no fixed dark islands in a light screen.
+- **Numbers are the product.** Amounts use Space Grotesk with tabular figures so columns of money
+  align. Currency is always `₹` with Indian grouping (`₹80,634`) and a true minus sign before the
+  symbol (`−₹4,500`).
+- **Readable first.** Body copy is 16px+, captions 13px, nothing a user must read under 12px. Text
+  colours clear 4.5:1 on their surface in both themes.
+- **Colour is never the only signal.** Direction is carried by sign and glyph (`▲`, `↗`, `+`/`−`);
+  categories carry an icon as well as a hue.
 - **Grounded, not decorative.** No donut charts, no invented metrics. Every figure maps to a
-  backend field (see `DESIGN_SPEC.md` §6).
-- **No logo inside the app.** The logo mark lives on the launcher icon only. In-app branding is
-  the "Miravelt" wordmark (`AppTypography.wordmark14`) on the splash and onboarding screens, and
-  the Android 12+ system splash icon is blanked (`android/app/src/main/res/values-v31/styles.xml`).
+  backend field (see `DESIGN_SPEC.md` §6). No controls that do nothing.
+- **No logo inside the app.** The logo mark lives on the launcher icon only; in-app branding is the
+  "Miravelt" wordmark on splash and onboarding.
+- **Sentence case.** Section titles, labels and chips are sentence case ("Where it went",
+  "Money out"); backend codes are humanized before display (`category_spike` → "Category spike").
 
 ## 2. Colour - `AppColors`
 
-Values are OKLCH, converted by `oklch.dart`, copied from the design source.
-
-**Ink (dark) surfaces**
-
-| Token | Use |
-|---|---|
-| `ink900` | Darkest background: dark screens, headers, splash. Also the launcher-icon background (`values/ic_launcher_background.xml`, keep in sync). |
-| `ink850` | Elevated dark surface: sheets, cards, tiles, text fields |
-| `ink800` | Level-2 dark surface: pills, icon buttons |
-| `ink700` | Level-3: active nav segment, toggle-off track, drag handle |
-| `hairlineDark` | 1px borders and dividers on dark |
-| `onDark` / `onDarkMuted` / `onDarkFaint` | Primary / secondary / tertiary text on dark |
-
-**Paper (light) surfaces**
+`AppColors` exposes the active palette through getters. The app root (`main.dart`'s
+`_PaletteScope`) calls `AppColors.useBrightness` with the resolved theme brightness and rebuilds
+the tree when it flips, so screens just read `AppColors.x`. Values are OKLCH (`oklch.dart`).
 
 | Token | Use |
 |---|---|
-| `paper` | Light screen background |
-| `card` | Light card surface |
-| `hairlineLight` | Borders and dividers on light |
-| `onLight` / `onLightMuted` / `onLightFaint` | Primary / secondary / tertiary text on light |
-
-**Accent and semantic colours**
-
-| Token | Meaning |
-|---|---|
+| `bg` | Screen background |
+| `surface` | Cards, sheets, fields, the tab bar |
+| `surface2` | Raised element on a surface: pills, icon buttons, insets, search field |
+| `surface3` | Strongest neutral: switch track, bar tracks, drag handle, outlined-button border |
+| `hairline` | 1px borders and dividers |
+| `text` / `textMuted` / `textFaint` | Primary / secondary / tertiary text (all ≥ 4.5:1) |
 | `accent` | Brand, positive, "money kept", primary buttons, active states |
-| `accentDim` | Links, secondary bars, Food category |
-| `accentInk` | Text and icons on an `accent` fill |
-| `accentTint` | Light background for accent chips |
-| `rose` | Outflow, negative, error, destructive actions |
+| `accentDim` | Links, secondary bars, the Food category |
+| `accentInk` | Text and icons on an `accent` fill (white in light, deep green in dark) |
+| `accentTint` | Soft accent background: active tab pill, headline card, empty-state tile |
+| `rose` | Outflow, negative, error, destructive |
 | `amber` | "Watch" signals, warnings |
 | `violet`, `sky` | Category hues |
-| `*Tint` / `*Ink` pairs | Chip, badge and avatar backgrounds with matching text (`amberTint`/`amberTextOnTint`, `violetTint`/`violetInk`, `skyTint`/`skyInk`, `roseTint`/`roseInk`) |
+| `*Tint` / `*Ink` | Badge and banner background with matching text (`amberTint`/`amberInk`, …) |
+| `skeletonBase` / `skeletonHighlight`, `glow`, `scrimHeavy` / `scrimMedium`, `shadow` | Loading shimmer, Analysing glow, sheet scrims, shadow hue |
 
-**Category colours** come only from `AppColors.forCategory(name)`: Food → `accentDim`, Travel →
-`violet`, Bills → `amber`, Shopping → `sky`, Personal Care → `violet`, Income → `accent`,
-Entertainment → `sky`, Healthcare → `amber`, Subscription → `sky`, Utility → `amber`,
-Friends → `accentDim`, Education → `violet`. Anything else (including `Uncategorized`) is `rose`.
-Add new backend categories to this switch rather than colouring them at the call site.
+Use `AppColors.isDark` only for alpha tweaks (e.g. a tint's opacity); never branch layout on it.
 
-**Misc:** `skeletonBase`/`skeletonHighlight` (+ `Dark` variants), `progressTrackLight`,
-`analysingGlowCenter` (Analysing screen radial glow), `scrimHeavy`/`scrimMedium` (sheet scrims),
-`roseFlowGradientEnd` (the outflow segment of Overview's flow bar only).
+**Category colours** come only from `AppColors.forCategory(name)`, and glyphs only from
+`categoryIcon(name)` (`shared/widgets/category_icon.dart`): Food/Friends → `accentDim`,
+Travel/Personal Care/Education → `violet`, Bills/Healthcare/Utility → `amber`,
+Shopping/Entertainment/Subscription → `sky`, Income → `accent`, anything else → `rose`.
+
+The Android launch window uses `@color/launch_background` (`values/colors.xml` light,
+`values-night/colors.xml` dark) - keep both in sync with each palette's `bg`.
 
 ## 3. Typography - `AppTypography`
 
-Three families via `google_fonts`; every style applies tabular figures.
+Two families via `google_fonts`; every style applies tabular figures. Names are roles, not sizes.
 
-| Family | Role | Styles |
-|---|---|---|
-| **Space Grotesk** | Amounts, headlines, wordmark | `heroAmount44/40/36/34`, `screenTitle24`, `bigHeadline32/26/22`, `amountMedium20/19/17/16/15/14`, `amountSmall22`, `navTitle15`, `wordmark14` |
-| **Instrument Sans** | Body, labels, buttons | `signalBody17`, `cardBody15`, `cardBody135`, `body14/13`, `rowLabel145/14`, `buttonLabel15/14/13/12`, `footnote15/12/1155`, `meta115` |
-| **Instrument Sans (caps, tracked)** | Micro labels (`SENT`, `WHERE IT WENT`) | `microLabel11`, `microLabelTracked105`, `microLabelTracked11` |
+| Family | Style | Size / weight | Use |
+|---|---|---|---|
+| Space Grotesk | `amountHero` | 46 / 700 | The one number a screen is about (net flow) |
+| | `amountLarge` | 36 / 700 | Hero amount on secondary screens |
+| | `amountMedium` | 21 / 700 | Stat tiles, card totals |
+| | `amount` / `amountSmall` | 18 / 16, 600 | Secondary totals / row amounts |
+| | `display`, `title`, `titleSmall` | 32, 28, 22 / 700 | Auth headlines, screen titles, sheet & empty-state titles |
+| | `headline` | 18 / 600 | Section titles, back-header titles |
+| | `wordmark` | 17 / 700 | "Miravelt" |
+| Manrope | `bodyLarge`, `body`, `bodySmall` | 17, 16, 14 | Reading text; inputs use `body` (16px also stops iOS zoom-on-focus) |
+| | `label` | 16 / 600 | Row titles, setting names, field values |
+| | `button`, `buttonSmall` | 16, 14 / 700 | Buttons, links, chips |
+| | `caption`, `captionStrong` | 13 / 500, 700 | Meta, timestamps, field labels, small section labels |
+| | `overline`, `badge` | 12, 11 / 700 | Numbered steps, tags inside badges |
 
-Style names carry their size (`heroAmount44` is 44px). Colour is applied at the call site
-(`.copyWith(color: AppColors.onDark)`), because the same role appears on both surfaces. Text
-scaling is clamped to 0.85–1.25× app-wide (`main.dart`) so hero amounts can't overflow.
+Colour is applied at the call site (`.copyWith(color: AppColors.text)`). Text scaling is clamped
+to 0.85–1.25× app-wide (`main.dart`) so hero amounts can't overflow.
 
 Formatting helpers live in `lib/core/utils/formatters.dart` (`formatCurrency`,
-`formatPeriodRange`, date and time labels). Use them rather than building amount strings by hand.
+`formatPeriodRange` - "Nov 2026" for one month, "Oct – Nov 2026" for a range - `formatDayHeader`
+"Sun, 29 Nov", time labels). Use them rather than building strings by hand.
 
 ## 4. Spacing, radius, elevation
 
-- **Spacing - `AppSpacing`:** `xs 4 · sm 8 · smd 12 · md 16 · gutter 22 · lg 26 · xl 32`. The screen
-  side gutter is always `gutter` (22). Tab bodies end with `navClearance` (108) of bottom padding
-  so content clears the floating nav.
-- **Radius - `AppRadius`:** `chip 8 · field 12 · card 18 · sheet 28` (top corners only) `· pill 100`
-  (buttons, badges, avatars, nav, toggles, segmented controls).
-- **Elevation - `AppShadows`:** `flat`, `card`, `sheetLight`, `floatingNav`. **Dark surfaces never
-  use shadows** - they use `hairlineDark` borders. Light surfaces use the soft `card` shadow.
+- **Spacing - `AppSpacing`:** `xs 4 · sm 8 · smd 12 · md 16 · gutter 20 · lg 28 · xl 36`, plus
+  `section 32` between a screen's top-level sections. The screen side gutter is always `gutter`.
+  Tab bodies end with `navClearance` (32) - the tab bar is docked, so this is breathing room.
+- **Radius - `AppRadius`:** `chip 10 · field 14 (fields, icon tiles) · button 16 · card 22 ·
+  sheet 28` (top corners only) `· pill` (filter chips, segmented control, period pill).
+  Tighter on inner elements, softer on containers.
+- **Elevation - `AppShadows`:** `flat`, `card`, `sheetLight`, `floatingNav`, tinted with
+  `AppColors.shadow` from a single light source above. In dark mode every set is empty -
+  dark surfaces separate with `hairline` borders instead.
 
 ## 5. Components - `lib/shared/widgets/`
 
 | Component | What it is | Notes |
 |---|---|---|
-| `PrimaryPillButton` / `SecondaryPillButton` | Filled accent pill / outline pill | `loading:` shows a spinner and blocks taps; `expand:` for full width |
-| `FloatingBottomNav` | The 3-tab pill nav (Overview · Signals · Activity) | Exactly three tabs. Profile is reached from the avatar, never a tab |
+| `PrimaryPillButton` / `SecondaryPillButton` | Filled accent button (54px) / outlined button (52px), 16px radius | `loading:` shows a spinner and blocks taps; pressed/focused states draw an overlay (ink splashes are off) |
+| `TextActionLink` | Text link in a 44px hit area | "See all", "Change", "Open →" |
+| `BottomTabBar` | Docked 3-tab bar: icon + label on every tab, filled icon on an accent-tint pill when active | Exactly three tabs. Profile is reached from the avatar, never a tab |
+| `ChoicePill` | Filter chip, 40px, selected = filled with `text` colour | Optional `trailingIcon` for pickers/sorts. Signals and Activity filters |
 | `PeriodPill` | Header period selector (dot + label + caret) | Opens the period switcher sheet |
-| `SignalCard` | Typed insight card (WATCH / GOOD / CONTEXT) | Shared by the Overview preview and the Signals list |
-| `CategoryBarRow` | Ranked category row with a bar relative to the largest category | Spending views pass `StatementAnalytics.spendingBreakdown` (Income excluded) |
-| `MiraveltListRow` | Avatar + two lines + trailing amount + optional badge | Merchant, transaction and subscription rows |
+| `SignalCard` | Insight card: kind icon tile, "Watch · Category spike", message, optional evidence/action | `SignalCard.humanize` turns backend types into labels |
+| `CategoryBarRow` | Icon tile + name + amount, bar relative to the largest category, "31% of spending · ↑ 12% vs last period" | Spending views pass `StatementAnalytics.spendingBreakdown` (Income excluded) |
+| `CategoryIconTile` / `categoryIcon` | Rounded-square category glyph on a tint of its hue | |
+| `MiraveltListRow` | Avatar + two lines + trailing amount + optional badge | Activity groups rows per day inside a `surface` card |
 | `AvatarChip` / `UserAvatar` | Initials avatar / the user's bundled illustration | `UserAvatar` picks one of `assets/avatars/` from a hash of the user id |
-| `DeltaChip`, `MicroBadge` | Tinted pill with a direction glyph / uppercase tag (`UNUSUAL`, `WATCH`) | |
-| `StatTile` | Micro label + Space Grotesk value | Put rows of tiles in `IntrinsicHeight` so wrapped labels don't make them uneven |
-| `SectionHeader` | Tracked micro label + optional trailing action | |
-| `ToggleRow` | Settings row with the 38×22 pill switch | Every toggle must change real behaviour - no decorative switches |
+| `DeltaChip`, `MicroBadge` | Tinted chip with a direction glyph / small square-cornered tag | |
+| `StatTile` | Caption label + `amountMedium` value | Put rows of tiles in `IntrinsicHeight` so wrapped labels don't make them uneven |
+| `SectionHeader` | `headline` section title + optional trailing action or note | Marked as a semantic header |
+| `ToggleRow` | Settings row with a switch | Every toggle must change real behaviour - no decorative switches |
+| `MiraveltSegmentedControl` | Pill segmented control, 40px segments (Theme, API server) | Defined in `toggle_row.dart` |
 | `ProgressRing`, `SweepProgressBar`, `PulsingDot` | Job progress ring, upload bar with shine, live "analysing" dot | |
-| `MiniBarChart`, `RegularityStrip` | Monthly bars with one highlighted month; 7-segment recurring rhythm strip | |
+| `MiniBarChart`, `RegularityStrip` | Monthly bars (max 44px wide, current month in accent); recurring rhythm strip (solid = paid, outline = upcoming) | |
 | `SkeletonBox` | Shimmer placeholder | Use for loading states instead of spinners inside content |
-| `EmptyState`, `ErrorRetry` | No-data state; error with a Retry action | A screen whose main load fails renders `ErrorRetry` so it is recoverable without restarting the app; optional sections may hide themselves instead |
-| `ScreenBackHeader` | Back chevron + title row for secondary screens | |
-| `BottomSheetScaffold` | Modal sheet shell: 28px top radius, drag handle, scrim | |
-| `MiraveltSegmentedControl` | Pill segmented control (Theme, API server) | Defined in `toggle_row.dart` |
+| `EmptyState`, `ErrorRetry` | No-data state (accent icon tile, title, one line); error with a Retry action | A screen whose main load fails renders `ErrorRetry` so it is recoverable without restarting the app |
+| `ScreenBackHeader` | 44px back button on `surface2` + title | |
+| `showMiraveltSheet` / `MiraveltSheetChrome` | Modal sheet: 28px top radius, drag handle, opened on the root navigator | Sheets always cover the tab bar - pass `useRootNavigator: true` to any raw `showModalBottomSheet` too |
 
-## 6. Screens and surfaces
+Text fields get their fill, borders (2px accent on focus, rose on error) and padding from
+`AppTheme`'s `inputDecorationTheme`; screens pass only `hintText` and suffix icons.
 
-| Screen | Surface |
-|---|---|
-| Splash, Login, Register, Onboarding, Analysing, Profile ("You"), Manage periods, Signals, Developer settings | Ink |
-| Overview | Ink header, paper body |
-| Category drill-down, Recurring | Ink header, paper body |
-| Activity, Transaction sheet, Rejected file, Spending patterns, Legal | Paper |
+## 6. Screens
 
-Every screen draws its own header. Material `AppBar` is not used.
+Every screen draws its own header on `bg`; Material `AppBar` is not used. Overview puts the net
+flow, flow bar and Sent/Received in one summary card under the period pill and avatar; the change
+chip's arrow follows net flow itself and its colour says whether that is good (accent) or bad
+(rose).
 
 ## 7. Motion
 
-From the design spec, implemented with `flutter_animate` and custom painters: signal cards rise 6px
-and fade in (240ms, 60ms stagger), bars grow from the baseline (420ms), a period switch
-cross-fades numbers with no page slide, and skeletons shimmer on a 1.4s loop. Android page
-transitions use `FadeForwardsPageTransitionsBuilder`. Material ink splashes are off app-wide
-(`NoSplash`).
+Implemented with `flutter_animate` and custom painters: signal cards rise 6px and fade in (240ms,
+60ms stagger), bars grow from the baseline (420ms), tab pills and chips animate their fill
+(180–200ms), skeletons shimmer on a 1.4s loop. Android page transitions use
+`FadeForwardsPageTransitionsBuilder`. Material ink splashes are off app-wide (`NoSplash`); pressed
+states come from button overlays instead.
 
 ## 8. Accessibility
 
-- Body text meets 4.5:1 contrast on its surface. Use the `onDark*` / `onLight*` pair that matches
-  the surface; never put `onLight*` text on ink.
-- Tap targets are at least 44px (the avatar button wraps a 34px chip in a 44px hit area).
-- Category hues are never the only identifier - the name and amount are always shown next to them.
+- Text colours clear 4.5:1 on `bg` and `surface` in both palettes. Category hues used for text or
+  thin bars are darkened in the light palette for the same reason.
+- Tap targets are at least 44px: links (`TextActionLink`), chips (44px row), back and icon
+  buttons, the avatar button, tab bar items (68px tall).
+- Category hues are never the only identifier - the name, icon and amount are always shown.
 - Icons that act as buttons carry a `tooltip` or `Semantics(label:)` (e.g. "Open profile",
-  "Show password").
+  "Edit name", "Show password"). Section titles are semantic headers; chips and segments expose
+  `selected`.
+- Icons are Material Rounded glyphs - never emoji or text symbols (`✦`, `!`, `›`).
 
 ## 9. Known gaps
 
-- **The Theme setting (Light / Dark / Auto) has almost no visible effect.** Screens pick
-  `AppColors` ink/paper tokens directly (roughly 440 references versus 2 `Theme.of` lookups), and
-  the design defines no dark variant of the paper surfaces. Making the setting real needs a design
-  decision first - a dark palette for the reading surfaces - and then moving screens onto
-  theme-aware tokens.
-- **Micro labels use Instrument Sans, not IBM Plex Mono** as `DESIGN_SPEC.md` §2.2 specifies.
+- **The in-app Theme setting doesn't reach the native launch window.** Android's launch colour
+  follows the *system* night mode; with the app forced to Light on a dark-mode phone (or the
+  reverse) the first frame flashes the other colour. iOS's launch screen is unchanged.
 - **Haptics** from the spec (period switch tick, analysis-complete thud) are not implemented.
+- **Screens not re-laid-out in v3** (they inherit the new tokens and components but keep their v2
+  structure): Analysing, Rejected file, Manage periods, Developer settings, Legal, email-code
+  screens.

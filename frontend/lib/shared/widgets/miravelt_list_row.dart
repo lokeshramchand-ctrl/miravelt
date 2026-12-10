@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_typography.dart';
 import 'avatar_chip.dart';
 import 'micro_badge.dart';
@@ -19,7 +20,6 @@ class MiraveltListRow extends StatelessWidget {
     this.trailingAmountColor,
     this.badgeLabel,
     this.onTap,
-    this.dark = false,
     this.avatarGradient,
   });
 
@@ -33,22 +33,22 @@ class MiraveltListRow extends StatelessWidget {
   final Color? trailingAmountColor;
   final String? badgeLabel;
   final VoidCallback? onTap;
-  final bool dark;
 
   @override
   Widget build(BuildContext context) {
-    final onSurface = dark ? AppColors.onDark : AppColors.onLight;
-    final onSurfaceFaint = dark ? AppColors.onDarkFaint : AppColors.onLightFaint;
+    final onSurface = AppColors.text;
+    final onSurfaceFaint = AppColors.textFaint;
     return InkWell(
       onTap: onTap,
+      borderRadius: BorderRadius.circular(AppRadius.field),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
+        padding: const EdgeInsets.symmetric(vertical: 11),
         child: Row(
           children: [
             AvatarChip(
               initials: avatarInitials,
-              size: 38,
-              radius: 12,
+              size: 42,
+              radius: AppRadius.field,
               backgroundColor: avatarTint,
               foregroundColor: avatarInk,
               gradient: avatarGradient,
@@ -59,9 +59,9 @@ class MiraveltListRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(title, style: AppTypography.rowLabel145.copyWith(color: onSurface), maxLines: 1, overflow: TextOverflow.ellipsis),
-                  const SizedBox(height: 2),
-                  Text(subtitle, style: AppTypography.meta115.copyWith(color: onSurfaceFaint), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  Text(title, style: AppTypography.label.copyWith(color: onSurface), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  const SizedBox(height: 3),
+                  Text(subtitle, style: AppTypography.caption.copyWith(color: onSurfaceFaint), maxLines: 1, overflow: TextOverflow.ellipsis),
                 ],
               ),
             ),
@@ -70,7 +70,7 @@ class MiraveltListRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.end,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(trailingAmount, style: AppTypography.amountMedium15.copyWith(color: trailingAmountColor ?? onSurface)),
+                Text(trailingAmount, style: AppTypography.amountSmall.copyWith(color: trailingAmountColor ?? onSurface)),
                 if (badgeLabel != null) ...[
                   const SizedBox(height: 4),
                   MicroBadge(label: badgeLabel!, tint: AppColors.amberTint, foreground: AppColors.amberInk),

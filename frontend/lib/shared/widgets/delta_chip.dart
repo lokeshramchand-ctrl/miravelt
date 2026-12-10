@@ -33,7 +33,7 @@ class DeltaChip extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
         decoration: BoxDecoration(color: tint, borderRadius: BorderRadius.circular(AppRadius.chip)),
-        child: Text(label, style: AppTypography.buttonLabel12.copyWith(color: foreground)),
+        child: Text(label, style: AppTypography.buttonSmall.copyWith(color: foreground)),
       ),
     );
   }

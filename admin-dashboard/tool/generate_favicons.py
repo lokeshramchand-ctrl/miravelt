@@ -5,7 +5,7 @@
 
 Frame.png is a flat mark exported on a solid black canvas (no real alpha) - the
 near-black background is keyed out to transparency, then flattened onto
-BACKGROUND (the same AppColors.ink900 used for the Flutter launcher icon, see
+BACKGROUND (the same #0D0F15 ink used for the Flutter launcher icon, see
 ../frontend/tool/generate_app_icons.py) so the mark reads the same way across
 both deployables.
 
@@ -32,7 +32,7 @@ SOURCE = os.path.join(REPO_ROOT, "assets", "Frame.png")
 APP_DIR = os.path.join(REPO_ROOT, "admin-dashboard", "src", "app")
 PUBLIC_DIR = os.path.join(REPO_ROOT, "admin-dashboard", "public")
 
-BACKGROUND = (13, 15, 21)  # #0D0F15 - oklch(0.17 0.012 265), AppColors.ink900
+BACKGROUND = (13, 15, 21)  # #0D0F15 - oklch(0.17 0.012 265), the launcher-icon ink
 SCALE = 0.72  # fraction of the canvas the artwork's longest side occupies
 
 

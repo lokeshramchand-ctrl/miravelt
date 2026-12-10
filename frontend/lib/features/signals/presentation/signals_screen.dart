@@ -7,6 +7,7 @@ import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../shared/widgets/choice_pill.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/error_retry.dart';
 import '../../../shared/widgets/signal_card.dart';
@@ -34,23 +35,22 @@ class _SignalsScreenState extends ConsumerState<SignalsScreen> {
     final insightsAsync = ref.watch(currentPeriodInsightsProvider);
 
     return Scaffold(
-      backgroundColor: AppColors.ink900,
+      backgroundColor: AppColors.bg,
       body: SafeArea(
         child: ListView(
-          padding: EdgeInsets.fromLTRB(AppSpacing.gutter, 6, AppSpacing.gutter, AppSpacing.navClearance + MediaQuery.of(context).padding.bottom),
+          padding: EdgeInsets.fromLTRB(AppSpacing.gutter, 12, AppSpacing.gutter, AppSpacing.navClearance + MediaQuery.of(context).padding.bottom),
           children: [
             Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('Signals', style: AppTypography.screenTitle24.copyWith(color: AppColors.onDark)),
+                Text('Signals', style: AppTypography.title.copyWith(color: AppColors.text)),
                 if (period != null)
-                  Text(
-                    '${monthAbbr(period.periodStart.month)}–${monthAbbr(period.periodEnd.month)} ${period.periodEnd.year}'.toUpperCase(),
-                    style: AppTypography.microLabel11.copyWith(color: AppColors.onDarkFaint),
-                  ),
+                  Text(formatPeriodRange(period.periodStart, period.periodEnd), style: AppTypography.caption.copyWith(color: AppColors.textMuted)),
               ],
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 20),
             analyticsAsync.when(
               loading: () => const SizedBox.shrink(),
               error: (e, _) => const SizedBox.shrink(),
@@ -60,26 +60,31 @@ class _SignalsScreenState extends ConsumerState<SignalsScreen> {
                 final top = sorted.take(2).map((e) => e.category).join(' and ');
                 final share = analytics.totalSpend == 0 ? 0 : (sorted.take(2).fold<double>(0, (m, e) => m + e.totalAmount) / analytics.totalSpend * 100).round();
                 return Container(
-                  padding: const EdgeInsets.all(18),
+                  padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
-                    gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [AppColors.accent.withValues(alpha: 0.14), Colors.transparent]),
-                    border: Border.all(color: AppColors.accent.withValues(alpha: 0.28)),
-                    borderRadius: BorderRadius.circular(20),
+                    color: AppColors.accentTint,
+                    borderRadius: BorderRadius.circular(AppRadius.card + 4),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('THE HEADLINE', style: AppTypography.microLabelTracked105.copyWith(color: AppColors.accent)),
+                      Row(
+                        children: [
+                          Icon(Icons.auto_awesome_rounded, size: 18, color: AppColors.accent),
+                          const SizedBox(width: 8),
+                          Text('This period in one line', style: AppTypography.captionStrong.copyWith(color: AppColors.accent)),
+                        ],
+                      ),
                       const SizedBox(height: 10),
                       Text.rich(
                         TextSpan(
-                          style: AppTypography.signalBody17.copyWith(color: AppColors.onDark),
+                          style: AppTypography.bodyLarge.copyWith(color: AppColors.text),
                           children: [
                             const TextSpan(text: 'You spent '),
-                            TextSpan(text: formatCurrency(analytics.totalSpend), style: AppTypography.amountMedium17.copyWith(color: AppColors.onDark)),
-                            const TextSpan(text: ' this period and kept '),
-                            TextSpan(text: formatCurrency(analytics.totalIncome), style: AppTypography.amountMedium17.copyWith(color: AppColors.onDark)),
-                            const TextSpan(text: ' coming in.'),
+                            TextSpan(text: formatCurrency(analytics.totalSpend), style: AppTypography.amount.copyWith(color: AppColors.text)),
+                            const TextSpan(text: ' and received '),
+                            TextSpan(text: formatCurrency(analytics.totalIncome), style: AppTypography.amount.copyWith(color: AppColors.text)),
+                            const TextSpan(text: '.'),
                             if (sorted.isNotEmpty) TextSpan(text: ' $top ${sorted.length > 1 ? 'are' : 'is'} $share% of your spending.'),
                           ],
                         ),
@@ -96,13 +101,12 @@ class _SignalsScreenState extends ConsumerState<SignalsScreen> {
               data: (insights) {
                 final watchCount = insights.where((i) => i.severity == InsightSeverity.warning).length;
                 final goodCount = insights.where((i) => i.severity == InsightSeverity.positive).length;
-                return Row(
+                return Wrap(
+                  spacing: 8,
                   children: [
-                    _chip('All ${insights.length}', _filter == _SignalFilter.all, () => setState(() => _filter = _SignalFilter.all)),
-                    const SizedBox(width: 8),
-                    _chip('Watch $watchCount', _filter == _SignalFilter.watch, () => setState(() => _filter = _SignalFilter.watch)),
-                    const SizedBox(width: 8),
-                    _chip('Good $goodCount', _filter == _SignalFilter.good, () => setState(() => _filter = _SignalFilter.good)),
+                    ChoicePill(label: 'All · ${insights.length}', selected: _filter == _SignalFilter.all, onTap: () => setState(() => _filter = _SignalFilter.all)),
+                    ChoicePill(label: 'Watch · $watchCount', selected: _filter == _SignalFilter.watch, onTap: () => setState(() => _filter = _SignalFilter.watch)),
+                    ChoicePill(label: 'Good news · $goodCount', selected: _filter == _SignalFilter.good, onTap: () => setState(() => _filter = _SignalFilter.good)),
                   ],
                 );
               },
@@ -112,12 +116,12 @@ class _SignalsScreenState extends ConsumerState<SignalsScreen> {
               loading: () => Column(
                 children: [
                   for (var i = 0; i < 3; i++) ...[
-                    const SkeletonBox(width: double.infinity, height: 96, radius: 16, dark: true),
+                    const SkeletonBox(width: double.infinity, height: 96, radius: 16),
                     if (i != 2) const SizedBox(height: 12),
                   ],
                 ],
               ),
-              error: (e, _) => ErrorRetry(dark: true, message: 'Could not load signals.', onRetry: () => ref.invalidate(currentPeriodInsightsProvider)),
+              error: (e, _) => ErrorRetry(message: 'Could not load signals.', onRetry: () => ref.invalidate(currentPeriodInsightsProvider)),
               data: (insights) {
                 final filtered = insights.where((i) {
                   return switch (_filter) {
@@ -128,7 +132,7 @@ class _SignalsScreenState extends ConsumerState<SignalsScreen> {
                 }).toList();
                 if (filtered.isEmpty) {
                   return const EmptyState(
-                    dark: true,
+                    
                     icon: Icons.auto_awesome_outlined,
                     title: 'No signals in this filter yet',
                     subtitle: 'Switch filters or check back after your next statement.',
@@ -141,9 +145,8 @@ class _SignalsScreenState extends ConsumerState<SignalsScreen> {
                         padding: const EdgeInsets.only(bottom: 12),
                         child: SignalCard(
                           kind: filtered[i].severity.signalKind,
-                          subtype: filtered[i].type.toUpperCase(),
+                          subtype: filtered[i].type,
                           body: filtered[i].message,
-                          dark: true,
                           entranceDelayMs: i * 60,
                           ctaLabel: filtered[i].type.toUpperCase().contains('RECUR') ? 'Open' : null,
                           onCta: filtered[i].type.toUpperCase().contains('RECUR') ? () => context.push('/recurring') : null,
@@ -157,28 +160,9 @@ class _SignalsScreenState extends ConsumerState<SignalsScreen> {
             Text(
               "Signals are written from your computed analytics only. If a figure isn't in your statement, Miravelt won't claim it.",
               textAlign: TextAlign.center,
-              style: AppTypography.footnote1155.copyWith(color: AppColors.onDarkFaint),
+              style: AppTypography.caption.copyWith(color: AppColors.textMuted),
             ),
           ],
-        ),
-      ),
-    );
-  }
-
-  Widget _chip(String label, bool selected, VoidCallback onTap) {
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
-          decoration: BoxDecoration(
-            color: selected ? AppColors.ink700 : Colors.transparent,
-            border: Border.all(color: AppColors.hairlineDark),
-            borderRadius: BorderRadius.circular(AppRadius.pill),
-          ),
-          child: Text(label, style: AppTypography.buttonLabel12.copyWith(color: selected ? AppColors.onDark : AppColors.onDarkMuted)),
         ),
       ),
     );

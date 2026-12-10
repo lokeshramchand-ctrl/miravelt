@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import 'app_colors.dart';
 import 'app_radius.dart';
+import 'app_typography.dart';
 
 export 'app_radius.dart';
 export 'app_spacing.dart';
@@ -12,11 +13,22 @@ abstract final class AppTheme {
   static ThemeData get light => _base(Brightness.light);
   static ThemeData get dark => _base(Brightness.dark);
 
+  /// Builds against [brightness]'s palette, then puts the active one back.
   static ThemeData _base(Brightness brightness) {
+    final wasDark = AppColors.isDark;
+    AppColors.useBrightness(brightness);
+    try {
+      return _build(brightness);
+    } finally {
+      AppColors.useBrightness(wasDark ? Brightness.dark : Brightness.light);
+    }
+  }
+
+  static ThemeData _build(Brightness brightness) {
     final isDark = brightness == Brightness.dark;
-    final scaffoldBg = isDark ? AppColors.ink900 : AppColors.paper;
-    final onSurface = isDark ? AppColors.onDark : AppColors.onLight;
-    final surface = isDark ? AppColors.ink850 : AppColors.card;
+    final scaffoldBg = AppColors.bg;
+    final onSurface = AppColors.text;
+    final surface = AppColors.surface;
 
     final colorScheme = ColorScheme(
       brightness: brightness,
@@ -25,13 +37,13 @@ abstract final class AppTheme {
       secondary: AppColors.accentDim,
       onSecondary: AppColors.accentInk,
       error: AppColors.rose,
-      onError: isDark ? AppColors.onDark : AppColors.onLight,
+      onError: isDark ? AppColors.bg : AppColors.surface,
       surface: surface,
       onSurface: onSurface,
-      outline: isDark ? AppColors.hairlineDark : AppColors.hairlineLight,
+      outline: AppColors.hairline,
     );
 
-    final textTheme = GoogleFonts.instrumentSansTextTheme(
+    final textTheme = GoogleFonts.manropeTextTheme(
       isDark ? ThemeData.dark().textTheme : ThemeData.light().textTheme,
     ).apply(
       bodyColor: onSurface,
@@ -44,7 +56,7 @@ abstract final class AppTheme {
       colorScheme: colorScheme,
       scaffoldBackgroundColor: scaffoldBg,
       textTheme: textTheme,
-      fontFamily: GoogleFonts.instrumentSans().fontFamily,
+      fontFamily: GoogleFonts.manrope().fontFamily,
       splashFactory: NoSplash.splashFactory,
       highlightColor: Colors.transparent,
       appBarTheme: AppBarTheme(
@@ -54,20 +66,32 @@ abstract final class AppTheme {
         scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,
       ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: AppColors.surface,
+        hintStyle: AppTypography.body.copyWith(color: AppColors.textFaint),
+        errorStyle: AppTypography.caption.copyWith(color: AppColors.rose),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        border: _fieldBorder(AppColors.hairline),
+        enabledBorder: _fieldBorder(AppColors.hairline),
+        focusedBorder: _fieldBorder(AppColors.accent, width: 2),
+        errorBorder: _fieldBorder(AppColors.rose),
+        focusedErrorBorder: _fieldBorder(AppColors.rose, width: 2),
+      ),
       dividerTheme: DividerThemeData(
-        color: isDark ? AppColors.hairlineDark : AppColors.hairlineLight,
+        color: AppColors.hairline,
         thickness: 1,
         space: 1,
       ),
       bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: isDark ? AppColors.ink850 : AppColors.card,
+        backgroundColor: AppColors.surface,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.sheet)),
         ),
       ),
       snackBarTheme: SnackBarThemeData(
-        backgroundColor: isDark ? AppColors.ink800 : AppColors.onLight,
-        contentTextStyle: TextStyle(color: isDark ? AppColors.onDark : AppColors.paper),
+        backgroundColor: isDark ? AppColors.surface2 : AppColors.text,
+        contentTextStyle: TextStyle(color: isDark ? AppColors.text : AppColors.bg),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.field)),
       ),
@@ -79,4 +103,9 @@ abstract final class AppTheme {
       ),
     );
   }
+
+  static OutlineInputBorder _fieldBorder(Color color, {double width = 1}) => OutlineInputBorder(
+        borderRadius: BorderRadius.circular(AppRadius.field),
+        borderSide: BorderSide(color: color, width: width),
+      );
 }

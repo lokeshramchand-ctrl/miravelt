@@ -82,7 +82,7 @@ class _DeveloperUnlockGestureState extends ConsumerState<DeveloperUnlockGesture>
             const SizedBox(height: 4),
             Text(
               '$remaining more ${remaining == 1 ? 'tap' : 'taps'}',
-              style: AppTypography.footnote1155.copyWith(color: AppColors.onDarkFaint),
+              style: AppTypography.caption.copyWith(color: AppColors.textFaint),
             ),
           ],
         ],
@@ -95,7 +95,7 @@ Future<void> showDeveloperSettingsSheet(BuildContext context) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: AppColors.ink850,
+    backgroundColor: AppColors.surface,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
@@ -150,18 +150,18 @@ class _DeveloperSettingsSheetState extends ConsumerState<_DeveloperSettingsSheet
                 child: Container(
                   width: 36,
                   height: 4,
-                  decoration: BoxDecoration(color: AppColors.ink700, borderRadius: BorderRadius.circular(100)),
+                  decoration: BoxDecoration(color: AppColors.surface3, borderRadius: BorderRadius.circular(100)),
                 ),
               ),
               const SizedBox(height: 16),
-              Text('Developer settings', style: AppTypography.rowLabel14.copyWith(fontSize: 17, color: AppColors.onDark)),
+              Text('Developer settings', style: AppTypography.headline.copyWith(color: AppColors.text)),
               const SizedBox(height: 6),
               Text(
                 'Point the app at a different backend. MongoDB, Milvus and Ollama all sit behind whichever backend you pick.',
-                style: AppTypography.footnote1155.copyWith(color: AppColors.onDarkMuted),
+                style: AppTypography.caption.copyWith(color: AppColors.textMuted),
               ),
               const SizedBox(height: 18),
-              Text('API SERVER', style: AppTypography.microLabelTracked105.copyWith(color: AppColors.onDarkFaint)),
+              Text('API server', style: AppTypography.captionStrong.copyWith(color: AppColors.textMuted)),
               const SizedBox(height: 10),
               MiraveltSegmentedControl<ApiEnvironment>(
                 value: environment,
@@ -179,7 +179,7 @@ class _DeveloperSettingsSheetState extends ConsumerState<_DeveloperSettingsSheet
                   '10.0.2.2 reaches this computer only from the Android emulator. On a physical phone, pick Custom and '
                   "enter your computer's LAN address (e.g. http://192.168.1.5:9850/) - or connect over USB, run "
                   '"adb reverse tcp:9850 tcp:9850" and use http://localhost:9850/.',
-                  style: AppTypography.footnote1155.copyWith(color: AppColors.onDarkMuted),
+                  style: AppTypography.caption.copyWith(color: AppColors.textMuted),
                 ),
               ],
               const SizedBox(height: 14),
@@ -188,7 +188,7 @@ class _DeveloperSettingsSheetState extends ConsumerState<_DeveloperSettingsSheet
                 child: OutlinedButton(
                   onPressed: _probing ? null : _testConnection,
                   style: OutlinedButton.styleFrom(
-                    side: BorderSide(color: AppColors.hairlineDark),
+                    side: BorderSide(color: AppColors.hairline),
                     padding: const EdgeInsets.symmetric(vertical: 13),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(100)),
                   ),
@@ -198,7 +198,7 @@ class _DeveloperSettingsSheetState extends ConsumerState<_DeveloperSettingsSheet
                           width: 16,
                           child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.accent),
                         )
-                      : Text('Test connection', style: AppTypography.buttonLabel14.copyWith(color: AppColors.onDark)),
+                      : Text('Test connection', style: AppTypography.button.copyWith(color: AppColors.text)),
                 ),
               ),
               if (_result != null) ...[
@@ -208,7 +208,7 @@ class _DeveloperSettingsSheetState extends ConsumerState<_DeveloperSettingsSheet
               const SizedBox(height: 18),
               Text(
                 'Switching backends signs you out - a session issued by one is not valid on another.',
-                style: AppTypography.footnote1155.copyWith(color: AppColors.onDarkFaint),
+                style: AppTypography.caption.copyWith(color: AppColors.textFaint),
               ),
               if (environment != ApiEnvironment.production) ...[
                 const SizedBox(height: 6),
@@ -217,13 +217,13 @@ class _DeveloperSettingsSheetState extends ConsumerState<_DeveloperSettingsSheet
                     onPressed: () => _switchEnvironment(ApiEnvironment.production),
                     child: Text(
                       'Reset to ${ApiEnvironment.production.label}',
-                      style: AppTypography.footnote12.copyWith(color: AppColors.accentDim),
+                      style: AppTypography.caption.copyWith(color: AppColors.accentDim),
                     ),
                   ),
                 ),
               ],
               const SizedBox(height: 14),
-              Text('BUILD', style: AppTypography.microLabelTracked105.copyWith(color: AppColors.onDarkFaint)),
+              Text('Build', style: AppTypography.captionStrong.copyWith(color: AppColors.textMuted)),
               const SizedBox(height: 10),
               const _BuildInfo(),
               Center(
@@ -234,7 +234,7 @@ class _DeveloperSettingsSheetState extends ConsumerState<_DeveloperSettingsSheet
                   },
                   child: Text(
                     'Hide developer settings',
-                    style: AppTypography.footnote12.copyWith(color: AppColors.onDarkFaint),
+                    style: AppTypography.caption.copyWith(color: AppColors.textFaint),
                   ),
                 ),
               ),
@@ -320,8 +320,8 @@ class _InfoRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(width: 96, child: Text(label, style: AppTypography.meta12.copyWith(color: AppColors.onDarkFaint))),
-          Expanded(child: Text(value, style: AppTypography.meta12.copyWith(color: warn ? AppColors.rose : AppColors.onDark))),
+          SizedBox(width: 96, child: Text(label, style: AppTypography.caption.copyWith(color: AppColors.textFaint))),
+          Expanded(child: Text(value, style: AppTypography.caption.copyWith(color: warn ? AppColors.rose : AppColors.text))),
         ],
       ),
     );
@@ -339,8 +339,8 @@ class _UrlPanel extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: AppColors.ink900,
-        border: Border.all(color: AppColors.hairlineDark),
+        color: AppColors.bg,
+        border: Border.all(color: AppColors.hairline),
         borderRadius: BorderRadius.circular(AppRadius.field),
       ),
       child: Row(
@@ -350,16 +350,16 @@ class _UrlPanel extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text('CURRENTLY USING', style: AppTypography.microLabelTracked105.copyWith(color: AppColors.onDarkFaint)),
+                Text('Currently using', style: AppTypography.captionStrong.copyWith(color: AppColors.textMuted)),
                 const SizedBox(height: 4),
-                Text(url, style: AppTypography.body14.copyWith(color: AppColors.onDark)),
+                Text(url, style: AppTypography.bodySmall.copyWith(color: AppColors.text)),
               ],
             ),
           ),
           if (onEdit != null)
             TextButton(
               onPressed: onEdit,
-              child: Text('Edit', style: AppTypography.buttonLabel12.copyWith(color: AppColors.accent)),
+              child: Text('Edit', style: AppTypography.buttonSmall.copyWith(color: AppColors.accent)),
             ),
         ],
       ),
@@ -379,7 +379,7 @@ class _HealthReport extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.ink900,
+        color: AppColors.bg,
         border: Border.all(color: accent.withValues(alpha: 0.4)),
         borderRadius: BorderRadius.circular(AppRadius.field),
       ),
@@ -389,11 +389,11 @@ class _HealthReport extends StatelessWidget {
         children: [
           Text(
             reachable ? 'Responded - ${result.status ?? 'no status'}' : 'Could not reach it',
-            style: AppTypography.rowLabel14.copyWith(color: accent),
+            style: AppTypography.label.copyWith(color: accent),
           ),
           if (!reachable) ...[
             const SizedBox(height: 6),
-            Text(result.error ?? '', style: AppTypography.footnote1155.copyWith(color: AppColors.onDarkMuted)),
+            Text(result.error ?? '', style: AppTypography.caption.copyWith(color: AppColors.textMuted)),
           ],
           if (result.services.isNotEmpty) ...[
             const SizedBox(height: 10),
@@ -403,11 +403,11 @@ class _HealthReport extends StatelessWidget {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(entry.key, style: AppTypography.body14.copyWith(color: AppColors.onDark)),
+                    Text(entry.key, style: AppTypography.bodySmall.copyWith(color: AppColors.text)),
                     Text(
                       entry.value,
-                      style: AppTypography.meta12.copyWith(
-                        color: entry.value == 'connected' ? AppColors.accent : AppColors.onDarkFaint,
+                      style: AppTypography.caption.copyWith(
+                        color: entry.value == 'connected' ? AppColors.accent : AppColors.textFaint,
                       ),
                     ),
                   ],
@@ -429,8 +429,8 @@ Future<String?> _promptCustomBaseUrl(BuildContext context, WidgetRef ref) {
     context: context,
     builder: (context) => StatefulBuilder(
       builder: (context, setState) => AlertDialog(
-        backgroundColor: AppColors.ink850,
-        title: Text('Custom backend URL', style: AppTypography.rowLabel14.copyWith(color: AppColors.onDark)),
+        backgroundColor: AppColors.surface,
+        title: Text('Custom backend URL', style: AppTypography.label.copyWith(color: AppColors.text)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -439,20 +439,20 @@ Future<String?> _promptCustomBaseUrl(BuildContext context, WidgetRef ref) {
               controller: controller,
               autofocus: true,
               keyboardType: TextInputType.url,
-              style: TextStyle(color: AppColors.onDark),
+              style: TextStyle(color: AppColors.text),
               decoration: InputDecoration(hintText: 'http://192.168.1.5:8000/', errorText: error),
             ),
             const SizedBox(height: 8),
             Text(
               'Your machine\'s LAN address and the port the backend is published on. Its firewall has to allow that port.',
-              style: AppTypography.footnote1155.copyWith(color: AppColors.onDarkMuted),
+              style: AppTypography.caption.copyWith(color: AppColors.textMuted),
             ),
           ],
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: Text('Cancel', style: TextStyle(color: AppColors.onDarkMuted)),
+            child: Text('Cancel', style: TextStyle(color: AppColors.textMuted)),
           ),
           TextButton(
             onPressed: () {

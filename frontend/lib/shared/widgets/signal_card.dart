@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_shadows.dart';
 import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_typography.dart';
 import '../../features/statements/domain/insight.dart';
@@ -17,8 +18,8 @@ extension SignalKindFromSeverity on InsightSeverity {
       };
 }
 
-/// A ranked, typed insight card - the design's core "signal" primitive,
-/// used on both Overview (preview) and Signals (full list).
+/// A typed insight card: kind icon tile, kind + humanized type, the message,
+/// optional evidence and action. Used on Overview (preview) and Signals.
 class SignalCard extends StatelessWidget {
   const SignalCard({
     super.key,
@@ -28,7 +29,6 @@ class SignalCard extends StatelessWidget {
     this.evidence,
     this.ctaLabel,
     this.onCta,
-    this.dark = true,
     this.entranceDelayMs = 0,
   });
 
@@ -38,74 +38,69 @@ class SignalCard extends StatelessWidget {
   final String? evidence;
   final String? ctaLabel;
   final VoidCallback? onCta;
-  final bool dark;
   final int entranceDelayMs;
 
   (Color tint, Color ink, String label, IconData icon) get _style => switch (kind) {
-        SignalKind.watch => (AppColors.amber.withValues(alpha: 0.2), AppColors.amber, 'WATCH', Icons.priority_high_rounded),
-        SignalKind.good => (AppColors.accent.withValues(alpha: 0.2), AppColors.accent, 'GOOD', Icons.check_rounded),
-        SignalKind.context => (AppColors.sky.withValues(alpha: 0.2), AppColors.sky, 'CONTEXT', Icons.info_outline_rounded),
+        SignalKind.watch => (AppColors.amberTint, AppColors.amber, 'Watch', Icons.trending_up_rounded),
+        SignalKind.good => (AppColors.accentTint, AppColors.accent, 'Good news', Icons.savings_outlined),
+        SignalKind.context => (AppColors.skyTint, AppColors.sky, 'Context', Icons.lightbulb_outline_rounded),
       };
+
+  /// Backend insight types arrive as `category_spike`; show "Category spike".
+  static String humanize(String type) {
+    final words = type.replaceAll(RegExp(r'[_\-]+'), ' ').trim().toLowerCase();
+    return words.isEmpty ? '' : words[0].toUpperCase() + words.substring(1);
+  }
 
   @override
   Widget build(BuildContext context) {
     final (tint, ink, label, icon) = _style;
+    final subtitle = humanize(subtype);
     final card = Container(
-      padding: const EdgeInsets.all(17),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
       decoration: BoxDecoration(
-        color: dark ? AppColors.ink850 : AppColors.card,
-        border: Border.all(color: dark ? AppColors.hairlineDark : AppColors.hairlineLight),
+        color: AppColors.surface,
+        border: Border.all(color: AppColors.hairline),
         borderRadius: BorderRadius.circular(AppRadius.card),
+        boxShadow: AppShadows.card,
       ),
-      child: Column(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Container(
-                width: 20,
-                height: 20,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(color: tint, shape: BoxShape.circle),
-                child: Icon(icon, size: 12, color: ink),
-              ),
-              const SizedBox(width: 8),
-              Text(label, style: AppTypography.microLabelTracked105.copyWith(color: ink)),
-              const Spacer(),
-              Flexible(
-                child: Text(
-                  subtype,
+          Container(
+            width: 40,
+            height: 40,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: tint, borderRadius: BorderRadius.circular(AppRadius.field)),
+            child: Icon(icon, size: 21, color: ink),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text.rich(
+                  TextSpan(children: [
+                    TextSpan(text: label, style: AppTypography.captionStrong.copyWith(color: ink)),
+                    if (subtitle.isNotEmpty) TextSpan(text: '  ·  $subtitle', style: AppTypography.caption.copyWith(color: AppColors.textFaint)),
+                  ]),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppTypography.microLabel11.copyWith(color: dark ? AppColors.onDarkFaint : AppColors.onLightFaint),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Text(body, style: AppTypography.cardBody15.copyWith(color: dark ? AppColors.onDark : AppColors.onLight)),
-          if (evidence != null || ctaLabel != null) ...[
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(
-                color: dark ? AppColors.ink800 : AppColors.paper,
-                borderRadius: BorderRadius.circular(AppRadius.field),
-              ),
-              child: Row(
-                children: [
-                  if (evidence != null)
-                    Expanded(
-                      child: Text(
-                        evidence!,
-                        style: AppTypography.meta115.copyWith(color: dark ? AppColors.onDarkMuted : AppColors.onLightMuted),
-                      ),
-                    ),
-                  if (ctaLabel != null && onCta != null) TextActionLink(label: ctaLabel!, onPressed: onCta!, color: AppColors.accent),
+                const SizedBox(height: 4),
+                Text(body, style: AppTypography.body.copyWith(color: AppColors.text, fontWeight: FontWeight.w600)),
+                if (evidence != null) ...[
+                  const SizedBox(height: 8),
+                  Text(evidence!, style: AppTypography.caption.copyWith(color: AppColors.textMuted)),
                 ],
-              ),
+                if (ctaLabel != null && onCta != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: TextActionLink(label: '$ctaLabel  →', onPressed: onCta!, color: AppColors.accentDim),
+                  ),
+              ],
             ),
-          ],
+          ),
         ],
       ),
     );

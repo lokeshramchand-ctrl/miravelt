@@ -2,24 +2,23 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_typography.dart';
 
 /// A centered icon + title + optional subtitle/CTA, used whenever a list or
 /// section has no data to show (as opposed to still loading, or errored).
 class EmptyState extends StatelessWidget {
-  const EmptyState({super.key, required this.icon, required this.title, this.subtitle, this.dark = false, this.cta});
+  const EmptyState({super.key, required this.icon, required this.title, this.subtitle, this.cta});
 
   final IconData icon;
   final String title;
   final String? subtitle;
-  final bool dark;
   final Widget? cta;
 
   @override
   Widget build(BuildContext context) {
-    final onSurface = dark ? AppColors.onDark : AppColors.onLight;
-    final onSurfaceMuted = dark ? AppColors.onDarkMuted : AppColors.onLightMuted;
-    final tint = dark ? AppColors.ink800 : AppColors.card;
+    final onSurface = AppColors.text;
+    final onSurfaceMuted = AppColors.textMuted;
     return Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 24),
@@ -27,20 +26,23 @@ class EmptyState extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 52,
-              height: 52,
+              width: 60,
+              height: 60,
               alignment: Alignment.center,
-              decoration: BoxDecoration(color: tint, shape: BoxShape.circle, border: Border.all(color: dark ? AppColors.hairlineDark : AppColors.hairlineLight)),
-              child: Icon(icon, size: 22, color: onSurfaceMuted),
+              decoration: BoxDecoration(color: AppColors.accentTint, borderRadius: BorderRadius.circular(AppRadius.card - 4)),
+              child: Icon(icon, size: 28, color: AppColors.accent),
             ),
-            const SizedBox(height: 16),
-            Text(title, textAlign: TextAlign.center, style: AppTypography.rowLabel145.copyWith(color: onSurface)),
+            const SizedBox(height: 18),
+            Text(title, textAlign: TextAlign.center, style: AppTypography.titleSmall.copyWith(color: onSurface)),
             if (subtitle != null) ...[
-              const SizedBox(height: 6),
-              Text(subtitle!, textAlign: TextAlign.center, style: AppTypography.footnote12.copyWith(color: onSurfaceMuted)),
+              const SizedBox(height: 8),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 300),
+                child: Text(subtitle!, textAlign: TextAlign.center, style: AppTypography.body.copyWith(color: onSurfaceMuted)),
+              ),
             ],
             if (cta != null) ...[
-              const SizedBox(height: 18),
+              const SizedBox(height: 22),
               cta!,
             ],
           ],

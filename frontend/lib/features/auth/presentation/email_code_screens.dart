@@ -85,7 +85,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
       title: 'Check your email',
       subtitle: 'Enter the 8-character code we sent to ${widget.email}.',
       children: [
-        const _Label('CODE'),
+        const _Label('Code'),
         const SizedBox(height: 8),
         _CodeField(controller: _codeController, onSubmitted: _verify),
         const SizedBox(height: 28),
@@ -94,7 +94,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
         Center(
           child: TextButton(
             onPressed: _busy ? null : _resend,
-            child: Text("Didn't get it? Send a new code", style: AppTypography.footnote12.copyWith(color: AppColors.accentDim)),
+            child: Text("Didn't get it? Send a new code", style: AppTypography.caption.copyWith(color: AppColors.accentDim)),
           ),
         ),
       ],
@@ -156,7 +156,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final field = AppTypography.body14.copyWith(color: AppColors.onDark);
+    final field = AppTypography.body.copyWith(color: AppColors.text);
     return _AuthFormScaffold(
       formKey: _formKey,
       title: 'Reset your password',
@@ -164,7 +164,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
           ? 'If ${_emailController.text.trim()} has an account, a code is on its way. It expires in 15 minutes.'
           : "Enter your account's email and we'll send you a reset code.",
       children: [
-        const _Label('EMAIL'),
+        const _Label('Email'),
         const SizedBox(height: 8),
         TextFormField(
           controller: _emailController,
@@ -177,11 +177,11 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
         ),
         if (_codeSent) ...[
           const SizedBox(height: 18),
-          const _Label('CODE'),
+          const _Label('Code'),
           const SizedBox(height: 8),
           _CodeField(controller: _codeController),
           const SizedBox(height: 18),
-          const _Label('NEW PASSWORD'),
+          const _Label('New password'),
           const SizedBox(height: 8),
           TextFormField(
             controller: _passwordController,
@@ -191,7 +191,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
             decoration: _decoration('At least 8 characters').copyWith(
               suffixIcon: IconButton(
                 tooltip: _obscure ? 'Show password' : 'Hide password',
-                icon: Icon(_obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined, color: AppColors.onDarkFaint),
+                icon: Icon(_obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined, color: AppColors.textFaint),
                 onPressed: () => setState(() => _obscure = !_obscure),
               ),
             ),
@@ -202,7 +202,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
             },
           ),
           const SizedBox(height: 18),
-          const _Label('CONFIRM PASSWORD'),
+          const _Label('Confirm password'),
           const SizedBox(height: 8),
           TextFormField(
             controller: _confirmController,
@@ -231,7 +231,7 @@ class _AuthFormScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.ink900,
+      backgroundColor: AppColors.bg,
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.gutter),
@@ -243,9 +243,9 @@ class _AuthFormScaffold extends StatelessWidget {
                 const SizedBox(height: 8),
                 const ScreenBackHeader(),
                 const SizedBox(height: 12),
-                Text(title, style: AppTypography.bigHeadline26.copyWith(color: AppColors.onDark)),
+                Text(title, style: AppTypography.title.copyWith(color: AppColors.text)),
                 const SizedBox(height: 8),
-                Text(subtitle, style: AppTypography.footnote15.copyWith(color: AppColors.onDarkMuted)),
+                Text(subtitle, style: AppTypography.body.copyWith(color: AppColors.textMuted)),
                 const SizedBox(height: 28),
                 ...children,
                 const SizedBox(height: 12),
@@ -268,7 +268,7 @@ class _CodeField extends StatelessWidget {
   Widget build(BuildContext context) {
     return TextFormField(
       controller: controller,
-      style: AppTypography.body14.copyWith(color: AppColors.onDark, letterSpacing: 4),
+      style: AppTypography.bodySmall.copyWith(color: AppColors.text, letterSpacing: 4),
       textCapitalization: TextCapitalization.characters,
       autocorrect: false,
       autofillHints: const [AutofillHints.oneTimeCode],
@@ -285,19 +285,12 @@ class _Label extends StatelessWidget {
   final String text;
 
   @override
-  Widget build(BuildContext context) => Text(text, style: AppTypography.microLabel11.copyWith(color: AppColors.onDarkFaint));
+  Widget build(BuildContext context) => Text(text, style: AppTypography.captionStrong.copyWith(color: AppColors.textMuted));
 }
 
 InputDecoration _decoration(String hint) {
   return InputDecoration(
     hintText: hint,
-    hintStyle: AppTypography.body14.copyWith(color: AppColors.onDarkFaint),
-    filled: true,
-    fillColor: AppColors.ink850,
-    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: AppColors.hairlineDark)),
-    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: AppColors.hairlineDark)),
-    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: AppColors.accent)),
-    errorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: AppColors.rose)),
+      // Fill, borders and padding come from AppTheme's inputDecorationTheme.
   );
 }

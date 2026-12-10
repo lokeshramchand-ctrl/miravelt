@@ -40,14 +40,14 @@ class CategoryDrilldownScreen extends ConsumerWidget {
     }
 
     return Scaffold(
-      backgroundColor: AppColors.paper,
+      backgroundColor: AppColors.bg,
       body: SafeArea(
         child: SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Container(
-                color: AppColors.ink900,
+                color: AppColors.bg,
                 padding: const EdgeInsets.fromLTRB(AppSpacing.gutter, 6, AppSpacing.gutter, 24),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -58,13 +58,13 @@ class CategoryDrilldownScreen extends ConsumerWidget {
                       children: [
                         Container(width: 9, height: 9, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
                         const SizedBox(width: 8),
-                        Text(category, style: AppTypography.navTitle15.copyWith(color: AppColors.onDark)),
+                        Text(category, style: AppTypography.headline.copyWith(color: AppColors.text)),
                       ],
                     ),
                     const SizedBox(height: 10),
                     Row(
                       children: [
-                        Text(formatCurrency(total), style: AppTypography.heroAmount36.copyWith(color: AppColors.onDark)),
+                        Text(formatCurrency(total), style: AppTypography.amountLarge.copyWith(color: AppColors.text)),
                         if (deltaPercent != null) ...[
                           const SizedBox(width: 10),
                           DeltaChip(
@@ -103,7 +103,7 @@ class CategoryDrilldownScreen extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('MERCHANTS IN ${category.toUpperCase()}', style: AppTypography.microLabelTracked11.copyWith(color: AppColors.onLightFaint)),
+                    Text('Merchants in $category', style: AppTypography.captionStrong.copyWith(color: AppColors.textMuted)),
                     const SizedBox(height: 12),
                     drilldownAsync.when(
                       loading: () => Column(
@@ -124,7 +124,7 @@ class CategoryDrilldownScreen extends ConsumerWidget {
                         }
                         final top = drilldown.merchants.take(5).toList();
                         return Container(
-                          decoration: BoxDecoration(color: AppColors.card, border: Border.all(color: AppColors.hairlineLight), borderRadius: BorderRadius.circular(AppRadius.card)),
+                          decoration: BoxDecoration(color: AppColors.surface, border: Border.all(color: AppColors.hairline), borderRadius: BorderRadius.circular(AppRadius.card)),
                           child: Column(
                             children: [
                               for (var i = 0; i < top.length; i++) ...[
@@ -145,19 +145,19 @@ class CategoryDrilldownScreen extends ConsumerWidget {
                                           crossAxisAlignment: CrossAxisAlignment.start,
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
-                                            Text(top[i].merchant, style: AppTypography.rowLabel14.copyWith(color: AppColors.onLight)),
+                                            Text(top[i].merchant, style: AppTypography.label.copyWith(color: AppColors.text)),
                                             Text(
                                               '${top[i].count} order${top[i].count == 1 ? '' : 's'} · ${formatCurrency(top[i].average)} avg',
-                                              style: AppTypography.meta115.copyWith(color: AppColors.onLightFaint),
+                                              style: AppTypography.caption.copyWith(color: AppColors.textFaint),
                                             ),
                                           ],
                                         ),
                                       ),
-                                      Text(formatCurrency(top[i].total), style: AppTypography.amountMedium14.copyWith(color: AppColors.onLight)),
+                                      Text(formatCurrency(top[i].total), style: AppTypography.amountSmall.copyWith(color: AppColors.text)),
                                     ],
                                   ),
                                 ),
-                                if (i != top.length - 1) Divider(height: 1, color: AppColors.hairlineLight, indent: 62),
+                                if (i != top.length - 1) Divider(height: 1, color: AppColors.hairline, indent: 62),
                               ],
                             ],
                           ),
@@ -172,7 +172,7 @@ class CategoryDrilldownScreen extends ConsumerWidget {
                         final share = (topMerchant.total / total * 100).round();
                         return Container(
                           padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(color: AppColors.card, border: Border.all(color: AppColors.hairlineLight), borderRadius: BorderRadius.circular(AppRadius.card)),
+                          decoration: BoxDecoration(color: AppColors.surface, border: Border.all(color: AppColors.hairline), borderRadius: BorderRadius.circular(AppRadius.card)),
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -181,13 +181,13 @@ class CategoryDrilldownScreen extends ConsumerWidget {
                                 height: 22,
                                 alignment: Alignment.center,
                                 decoration: BoxDecoration(color: AppColors.accentTint, shape: BoxShape.circle),
-                                child: Text('✦', style: TextStyle(fontSize: 11, color: AppColors.accentInk)),
+                                child: Icon(Icons.auto_awesome_rounded, size: 13, color: AppColors.accent),
                               ),
                               const SizedBox(width: 10),
                               Expanded(
                                 child: Text(
                                   '${topMerchant.merchant} accounts for $share% of your $category spend this period.',
-                                  style: AppTypography.cardBody135.copyWith(color: AppColors.onLight),
+                                  style: AppTypography.body.copyWith(color: AppColors.text),
                                 ),
                               ),
                             ],

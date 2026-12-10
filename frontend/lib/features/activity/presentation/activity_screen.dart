@@ -7,6 +7,8 @@ import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../shared/widgets/category_icon.dart';
+import '../../../shared/widgets/choice_pill.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/error_retry.dart';
 import '../../../shared/widgets/skeleton.dart';
@@ -51,7 +53,7 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
     final period = ref.watch(currentPeriodProvider);
 
     return Scaffold(
-      backgroundColor: AppColors.paper,
+      backgroundColor: AppColors.bg,
       body: SafeArea(
         child: Column(
           children: [
@@ -84,35 +86,52 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
                       itemBuilder: (context, index) {
                         if (index >= groups.length) return const SkeletonListRow();
                         final group = groups[index];
-                        final dayTotal = group.transactions.fold<double>(0, (sum, t) => sum + (t.transactionType == TransactionType.debit ? -t.amount : t.amount));
+                        final dayTotal = group.transactions.fold<double>(
+                          0,
+                          (sum, t) => sum + (t.transactionType == TransactionType.debit ? -t.amount : t.amount),
+                        );
                         final column = Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 10),
+                              padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
                               child: Row(
                                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 children: [
-                                  Text(formatDayHeader(group.day), style: AppTypography.microLabelTracked11.copyWith(color: AppColors.onLightFaint)),
+                                  Text(formatDayHeader(group.day), style: AppTypography.captionStrong.copyWith(color: AppColors.textMuted)),
                                   Text(
                                     formatCurrency(dayTotal, forceSign: dayTotal > 0),
-                                    style: AppTypography.microLabelTracked11.copyWith(color: dayTotal > 0 ? AppColors.accentDim : AppColors.onLightFaint),
+                                    style: AppTypography.captionStrong.copyWith(color: dayTotal > 0 ? AppColors.accentDim : AppColors.textMuted),
                                   ),
                                 ],
                               ),
                             ),
-                            for (final txn in group.transactions)
-                              MiraveltListRow(
-                                avatarInitials: (txn.merchant?.isNotEmpty ?? false) ? txn.merchant![0].toUpperCase() : '?',
-                                avatarTint: AppColors.forCategory(txn.category ?? '').withValues(alpha: 0.16),
-                                avatarInk: AppColors.forCategory(txn.category ?? ''),
-                                title: txn.merchant ?? 'Unknown merchant',
-                                subtitle: '${formatTime12h(txn.timestamp)} · ${(txn.category ?? 'UNCATEGORIZED').toUpperCase()}',
-                                trailingAmount: '${txn.transactionType == TransactionType.debit ? '−' : '+'}${formatCurrency(txn.amount.abs())}',
-                                trailingAmountColor: txn.transactionType == TransactionType.credit ? AppColors.accentDim : null,
-                                badgeLabel: txn.status != TransactionStatus.success ? txn.status.name.toUpperCase() : null,
-                                onTap: () => showTransactionSheet(context, txn),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: AppColors.surface,
+                                border: Border.all(color: AppColors.hairline),
+                                borderRadius: BorderRadius.circular(AppRadius.card),
                               ),
+                              child: Column(
+                                children: [
+                                  for (final (i, txn) in group.transactions.indexed) ...[
+                                    if (i > 0) Divider(height: 1, color: AppColors.hairline),
+                                    MiraveltListRow(
+                                      avatarInitials: (txn.merchant?.isNotEmpty ?? false) ? txn.merchant![0].toUpperCase() : '?',
+                                      avatarTint: AppColors.forCategory(txn.category ?? '').withValues(alpha: AppColors.isDark ? 0.2 : 0.12),
+                                      avatarInk: AppColors.forCategory(txn.category ?? ''),
+                                      title: txn.merchant ?? 'Unknown merchant',
+                                      subtitle: '${formatTime12h(txn.timestamp)} · ${txn.category ?? 'Uncategorized'}',
+                                      trailingAmount: '${txn.transactionType == TransactionType.debit ? '−' : '+'}${formatCurrency(txn.amount.abs())}',
+                                      trailingAmountColor: txn.transactionType == TransactionType.credit ? AppColors.accentDim : null,
+                                      badgeLabel: txn.status != TransactionStatus.success ? txn.status.name.toUpperCase() : null,
+                                      onTap: () => showTransactionSheet(context, txn),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
                           ],
                         );
                         return column
@@ -161,44 +180,54 @@ class _StickyHeader extends ConsumerWidget {
     // Narrowed to just the fields this header renders, so appending a page
     // of transactions during infinite scroll (which changes `.transactions`
     // but not these) doesn't rebuild the search field/filter chips.
-    final headerState = ref.watch(activityControllerProvider.select(
-      (async) => (
-        total: async.valueOrNull?.total,
-        typeFilter: async.valueOrNull?.typeFilter,
-        category: async.valueOrNull?.category,
-        sortByAmount: async.valueOrNull?.sortByAmount,
+    final headerState = ref.watch(
+      activityControllerProvider.select(
+        (async) => (
+          total: async.valueOrNull?.total,
+          typeFilter: async.valueOrNull?.typeFilter,
+          category: async.valueOrNull?.category,
+          sortByAmount: async.valueOrNull?.sortByAmount,
+        ),
       ),
-    ));
+    );
     return Container(
       padding: const EdgeInsets.fromLTRB(AppSpacing.gutter, 14, AppSpacing.gutter, 12),
-      decoration: BoxDecoration(color: AppColors.paper.withValues(alpha: 0.92), border: Border(bottom: BorderSide(color: AppColors.hairlineLight))),
+      decoration: BoxDecoration(
+        color: AppColors.bg.withValues(alpha: 0.92),
+        border: Border(bottom: BorderSide(color: AppColors.hairline)),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Activity', style: AppTypography.screenTitle24.copyWith(color: AppColors.onLight)),
-              Text('${headerState.total ?? period?.transactionCount ?? 0} TXNS', style: AppTypography.microLabel11.copyWith(color: AppColors.onLightFaint)),
+              Text('Activity', style: AppTypography.title.copyWith(color: AppColors.text)),
+              Text('${headerState.total ?? period?.transactionCount ?? 0} transactions', style: AppTypography.caption.copyWith(color: AppColors.textMuted)),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-            decoration: BoxDecoration(color: AppColors.card, border: Border.all(color: AppColors.hairlineLight), borderRadius: BorderRadius.circular(AppRadius.field)),
+            height: 48,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            decoration: BoxDecoration(color: AppColors.surface2, borderRadius: BorderRadius.circular(AppRadius.field)),
             child: Row(
               children: [
-                Icon(Icons.search_rounded, size: 16, color: AppColors.onLightFaint),
-                const SizedBox(width: 8),
+                Icon(Icons.search_rounded, size: 20, color: AppColors.textMuted),
+                const SizedBox(width: 10),
                 Expanded(
                   child: TextField(
                     controller: searchController,
-                    style: AppTypography.body14.copyWith(fontSize: 13, color: AppColors.onLight),
+                    style: AppTypography.body.copyWith(color: AppColors.text),
+                    textInputAction: TextInputAction.search,
                     decoration: InputDecoration(
                       isDense: true,
+                      filled: false,
                       border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
                       hintText: 'Search merchant, amount, UPI ID',
-                      hintStyle: AppTypography.body14.copyWith(fontSize: 13, color: AppColors.onLightFaint),
+                      hintStyle: AppTypography.body.copyWith(color: AppColors.textFaint),
                     ),
                     onSubmitted: (value) => ref.read(activityControllerProvider.notifier).setMerchantQuery(value.trim()),
                   ),
@@ -208,24 +237,38 @@ class _StickyHeader extends ConsumerWidget {
           ),
           const SizedBox(height: 10),
           SizedBox(
-            height: 32,
+            height: 44,
             child: ListView(
               scrollDirection: Axis.horizontal,
               children: [
-                _FilterChip(label: 'All', selected: headerState.typeFilter == null, onTap: () => ref.read(activityControllerProvider.notifier).setTypeFilter(null)),
-                const SizedBox(width: 7),
-                _FilterChip(label: 'Out', selected: headerState.typeFilter == TransactionType.debit, onTap: () => ref.read(activityControllerProvider.notifier).setTypeFilter(TransactionType.debit)),
-                const SizedBox(width: 7),
-                _FilterChip(label: 'In', selected: headerState.typeFilter == TransactionType.credit, onTap: () => ref.read(activityControllerProvider.notifier).setTypeFilter(TransactionType.credit)),
-                const SizedBox(width: 7),
-                _FilterChip(
-                  label: headerState.category ?? 'Category ▾',
+                ChoicePill(
+                  label: 'All',
+                  selected: headerState.typeFilter == null,
+                  onTap: () => ref.read(activityControllerProvider.notifier).setTypeFilter(null),
+                ),
+                const SizedBox(width: 8),
+                ChoicePill(
+                  label: 'Money out',
+                  selected: headerState.typeFilter == TransactionType.debit,
+                  onTap: () => ref.read(activityControllerProvider.notifier).setTypeFilter(TransactionType.debit),
+                ),
+                const SizedBox(width: 8),
+                ChoicePill(
+                  label: 'Money in',
+                  selected: headerState.typeFilter == TransactionType.credit,
+                  onTap: () => ref.read(activityControllerProvider.notifier).setTypeFilter(TransactionType.credit),
+                ),
+                const SizedBox(width: 8),
+                ChoicePill(
+                  label: headerState.category ?? 'Category',
+                  trailingIcon: Icons.expand_more_rounded,
                   selected: headerState.category != null,
                   onTap: () => _pickCategory(context, ref),
                 ),
-                const SizedBox(width: 7),
-                _FilterChip(
-                  label: '₹ ▾',
+                const SizedBox(width: 8),
+                ChoicePill(
+                  label: 'Largest first',
+                  trailingIcon: Icons.swap_vert_rounded,
                   selected: headerState.sortByAmount ?? false,
                   onTap: () => ref.read(activityControllerProvider.notifier).toggleAmountSort(),
                 ),
@@ -242,45 +285,28 @@ class _StickyHeader extends ConsumerWidget {
     final categories = analytics?.categoryBreakdown.map((e) => e.category).toList() ?? [];
     final selected = await showModalBottomSheet<String?>(
       context: context,
-      backgroundColor: AppColors.card,
+      useRootNavigator: true,
+      backgroundColor: AppColors.surface,
       builder: (context) => SafeArea(
         child: ListView(
           shrinkWrap: true,
+          padding: const EdgeInsets.symmetric(vertical: 12),
           children: [
-            ListTile(title: const Text('All categories'), onTap: () => Navigator.of(context).pop()),
-            for (final category in categories) ListTile(title: Text(category), onTap: () => Navigator.of(context).pop(category)),
+            ListTile(
+              leading: Icon(Icons.apps_rounded, color: AppColors.textMuted),
+              title: Text('All categories', style: AppTypography.label.copyWith(color: AppColors.text)),
+              onTap: () => Navigator.of(context).pop(),
+            ),
+            for (final category in categories)
+              ListTile(
+                leading: CategoryIconTile(category: category, size: 36),
+                title: Text(category, style: AppTypography.label.copyWith(color: AppColors.text)),
+                onTap: () => Navigator.of(context).pop(category),
+              ),
           ],
         ),
       ),
     );
     ref.read(activityControllerProvider.notifier).setCategory(selected);
-  }
-}
-
-class _FilterChip extends StatelessWidget {
-  const _FilterChip({required this.label, required this.selected, required this.onTap});
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 13),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: selected ? AppColors.onLight : AppColors.card,
-            border: Border.all(color: selected ? AppColors.onLight : AppColors.hairlineLight),
-            borderRadius: BorderRadius.circular(100),
-          ),
-          child: Text(label, style: AppTypography.buttonLabel13.copyWith(color: selected ? AppColors.paper : AppColors.onLightMuted)),
-        ),
-      ),
-    );
   }
 }

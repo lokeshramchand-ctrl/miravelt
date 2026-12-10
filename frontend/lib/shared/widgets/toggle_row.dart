@@ -16,7 +16,7 @@ class ToggleRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 15),
+      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
       child: Row(
         children: [
           Expanded(
@@ -24,11 +24,8 @@ class ToggleRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(title, style: AppTypography.rowLabel14.copyWith(color: AppColors.onDark)),
-                if (subtitle != null) ...[
-                  const SizedBox(height: 3),
-                  Text(subtitle!, style: AppTypography.footnote1155.copyWith(color: AppColors.onDarkFaint)),
-                ],
+                Text(title, style: AppTypography.label.copyWith(color: AppColors.text)),
+                if (subtitle != null) ...[const SizedBox(height: 3), Text(subtitle!, style: AppTypography.caption.copyWith(color: AppColors.textMuted))],
               ],
             ),
           ),
@@ -37,8 +34,8 @@ class ToggleRow extends StatelessWidget {
             onChanged: onChanged,
             activeTrackColor: AppColors.accent,
             activeThumbColor: AppColors.accentInk,
-            inactiveTrackColor: AppColors.ink700,
-            inactiveThumbColor: AppColors.onDarkFaint,
+            inactiveTrackColor: AppColors.surface3,
+            inactiveThumbColor: AppColors.textFaint,
             trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
           ),
         ],
@@ -59,25 +56,23 @@ class MiraveltSegmentedControl<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(color: AppColors.ink700, borderRadius: BorderRadius.circular(100)),
+      decoration: BoxDecoration(color: AppColors.surface3, borderRadius: BorderRadius.circular(100)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           for (final option in options)
-            GestureDetector(
-              onTap: () => onChanged(option.$1),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 150),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-                decoration: BoxDecoration(
-                  color: option.$1 == value ? AppColors.accent : Colors.transparent,
-                  borderRadius: BorderRadius.circular(100),
-                ),
-                child: Text(
-                  option.$2,
-                  style: AppTypography.buttonLabel12.copyWith(
-                    color: option.$1 == value ? AppColors.accentInk : AppColors.onDarkMuted,
-                  ),
+            Semantics(
+              button: true,
+              selected: option.$1 == value,
+              child: GestureDetector(
+                onTap: () => onChanged(option.$1),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  constraints: const BoxConstraints(minHeight: 40),
+                  alignment: Alignment.center,
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  decoration: BoxDecoration(color: option.$1 == value ? AppColors.accent : Colors.transparent, borderRadius: BorderRadius.circular(100)),
+                  child: Text(option.$2, style: AppTypography.buttonSmall.copyWith(color: option.$1 == value ? AppColors.accentInk : AppColors.textMuted)),
                 ),
               ),
             ),

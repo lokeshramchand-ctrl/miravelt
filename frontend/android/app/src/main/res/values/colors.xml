@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Launch window colour: AppColors.bg of the light palette, oklch(0.975 0.004 250)
+         (lib/core/theme/app_colors.dart). values-night has the dark one. Keep in sync. -->
+    <color name="launch_background">#F5F7F9</color>
+</resources>

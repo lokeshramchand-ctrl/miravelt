@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 
+import 'category_icon.dart';
+
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_typography.dart';
 
-/// A ranked category row: name+amount header, then a track+fill bar (width
-/// relative to the largest category, not an absolute percentage-of-total),
-/// a %, and an optional trend caption below.
+/// A ranked category row: icon tile, name + amount, a bar sized relative to
+/// the largest category, then share of spending and the optional trend.
 class CategoryBarRow extends StatelessWidget {
   const CategoryBarRow({
     super.key,
@@ -31,34 +33,32 @@ class CategoryBarRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
+      borderRadius: BorderRadius.circular(AppRadius.field),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: Row(
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTypography.rowLabel14.copyWith(color: AppColors.onLight),
+            CategoryIconTile(category: name),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTypography.label.copyWith(color: AppColors.text)),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(amountLabel, style: AppTypography.amountSmall.copyWith(color: AppColors.text)),
+                    ],
                   ),
-                ),
-                const SizedBox(width: 8),
-                Text(amountLabel, style: AppTypography.amountMedium14.copyWith(color: AppColors.onLight)),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
+                  const SizedBox(height: 8),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(3),
                     child: Container(
-                      height: 7,
-                      color: AppColors.progressTrackLight,
+                      height: 6,
+                      color: AppColors.surface3,
                       alignment: Alignment.centerLeft,
                       child: FractionallySizedBox(
                         widthFactor: relativeWidthFraction.clamp(0, 1),
@@ -68,21 +68,14 @@ class CategoryBarRow extends StatelessWidget {
                       ),
                     ),
                   ),
-                ),
-                SizedBox(
-                  width: 34,
-                  child: Text(
-                    '$percentOfTotal%',
-                    textAlign: TextAlign.right,
-                    style: AppTypography.microLabel11.copyWith(color: AppColors.onLightMuted),
+                  const SizedBox(height: 6),
+                  Text(
+                    trendCaption == null ? '$percentOfTotal% of spending' : '$percentOfTotal% of spending  ·  $trendCaption',
+                    style: AppTypography.caption.copyWith(color: AppColors.textMuted),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-            if (trendCaption != null) ...[
-              const SizedBox(height: 4),
-              Text(trendCaption!, style: AppTypography.footnote1155.copyWith(color: color)),
-            ],
           ],
         ),
       ),

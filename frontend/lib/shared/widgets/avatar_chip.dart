@@ -36,7 +36,7 @@ class AvatarChip extends StatelessWidget {
       ),
       child: Text(
         initials,
-        style: AppTypography.amountMedium14.copyWith(
+        style: AppTypography.amountSmall.copyWith(
           fontSize: fontSize,
           color: foregroundColor ?? Theme.of(context).colorScheme.onPrimary,
         ),

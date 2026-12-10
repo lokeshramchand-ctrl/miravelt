@@ -7,6 +7,9 @@ import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/widgets/avatar_chip.dart';
+import '../../../shared/widgets/app_buttons.dart';
+import '../../../shared/widgets/signal_card.dart';
+import '../../../shared/widgets/category_icon.dart';
 import '../../../shared/widgets/bottom_sheet_scaffold.dart';
 import '../../statements/domain/transaction.dart';
 import '../../statements/presentation/period_providers.dart';
@@ -17,7 +20,7 @@ const _kTransactionCategories = [
 ];
 
 Future<void> showTransactionSheet(BuildContext context, Transaction transaction) {
-  return showMiraveltSheet<void>(context, dark: false, child: _TransactionSheetBody(transaction: transaction));
+  return showMiraveltSheet<void>(context, child: _TransactionSheetBody(transaction: transaction));
 }
 
 class _TransactionSheetBody extends ConsumerStatefulWidget {
@@ -68,15 +71,23 @@ class _TransactionSheetBodyState extends ConsumerState<_TransactionSheetBody> {
   Future<void> _pickWrongCategory() async {
     final selected = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: AppColors.card,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.sheet))),
       builder: (context) => SafeArea(
         child: ListView(
           shrinkWrap: true,
+          padding: const EdgeInsets.symmetric(vertical: 12),
           children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+              child: Text('Pick the right category', style: AppTypography.headline.copyWith(color: AppColors.text)),
+            ),
             for (final category in _kTransactionCategories)
               ListTile(
-                title: Text(category, style: AppTypography.rowLabel14.copyWith(color: AppColors.onLight)),
+                leading: CategoryIconTile(category: category, size: 36),
+                title: Text(category, style: AppTypography.label.copyWith(color: AppColors.text)),
                 onTap: () => Navigator.of(context).pop(category),
               ),
           ],
@@ -102,26 +113,24 @@ class _TransactionSheetBodyState extends ConsumerState<_TransactionSheetBody> {
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            AvatarChip(initials: avatarLetter, size: 46, radius: 14, backgroundColor: color.withValues(alpha: 0.16), foregroundColor: color),
+            AvatarChip(initials: avatarLetter, size: 48, radius: AppRadius.field, backgroundColor: color.withValues(alpha: AppColors.isDark ? 0.2 : 0.12), foregroundColor: color),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(txn.merchant ?? 'Unknown merchant', style: AppTypography.rowLabel14.copyWith(fontSize: 16, color: AppColors.onLight)),
-                  const SizedBox(height: 3),
-                  Text(formatFullTimestamp(txn.timestamp), style: AppTypography.meta115.copyWith(color: AppColors.onLightFaint)),
+                  Text(txn.merchant ?? 'Unknown merchant', style: AppTypography.headline.copyWith(color: AppColors.text)),
+                  const SizedBox(height: 2),
+                  Text(formatFullTimestamp(txn.timestamp), style: AppTypography.caption.copyWith(color: AppColors.textMuted)),
                 ],
               ),
             ),
-            Flexible(
-              child: Text(
+            const SizedBox(width: 12),
+            Text(
                 '${txn.transactionType == TransactionType.debit ? '−' : '+'}${formatCurrency(txn.amount.abs())}',
                 maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTypography.amountSmall22.copyWith(color: AppColors.onLight),
-              ),
+                style: AppTypography.titleSmall.copyWith(color: txn.transactionType == TransactionType.credit ? AppColors.accent : AppColors.text),
             ),
           ],
         ),
@@ -129,16 +138,16 @@ class _TransactionSheetBodyState extends ConsumerState<_TransactionSheetBody> {
           const SizedBox(height: 16),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
-            decoration: BoxDecoration(color: AppColors.amberTint, borderRadius: BorderRadius.circular(14)),
+            decoration: BoxDecoration(color: AppColors.amberTint, borderRadius: BorderRadius.circular(AppRadius.field)),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('!', style: AppTypography.buttonLabel12.copyWith(color: AppColors.amberInk, fontWeight: FontWeight.w700)),
-                const SizedBox(width: 8),
+                Icon(Icons.error_outline_rounded, size: 18, color: AppColors.amberInk),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     'This transaction is marked ${txn.status.name} by the statement - not a normal completed payment.',
-                    style: AppTypography.footnote12.copyWith(color: AppColors.amberTextOnTint),
+                    style: AppTypography.bodySmall.copyWith(color: AppColors.amberInk),
                   ),
                 ),
               ],
@@ -147,7 +156,7 @@ class _TransactionSheetBodyState extends ConsumerState<_TransactionSheetBody> {
         ],
         const SizedBox(height: 16),
         Container(
-          decoration: BoxDecoration(border: Border.all(color: AppColors.hairlineLight), borderRadius: BorderRadius.circular(AppRadius.field + 4)),
+          decoration: BoxDecoration(border: Border.all(color: AppColors.hairline), borderRadius: BorderRadius.circular(AppRadius.card)),
           child: Column(
             children: [
               _detailRow(
@@ -156,12 +165,9 @@ class _TransactionSheetBodyState extends ConsumerState<_TransactionSheetBody> {
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(txn.category ?? 'Uncategorized', style: AppTypography.rowLabel14.copyWith(color: AppColors.onLight)),
-                    const SizedBox(width: 8),
-                    GestureDetector(
-                      onTap: _submitting ? null : _pickWrongCategory,
-                      child: Text('EDIT', style: AppTypography.buttonLabel12.copyWith(color: AppColors.accentDim)),
-                    ),
+                    Text(txn.category ?? 'Uncategorized', style: AppTypography.label.copyWith(color: AppColors.text)),
+                    const SizedBox(width: 10),
+                    TextActionLink(label: 'Change', onPressed: _submitting ? () {} : _pickWrongCategory),
                   ],
                 ),
               ),
@@ -174,23 +180,23 @@ class _TransactionSheetBodyState extends ConsumerState<_TransactionSheetBody> {
         const SizedBox(height: 16),
         Container(
           padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(color: AppColors.ink900, borderRadius: BorderRadius.circular(16)),
+          decoration: BoxDecoration(color: AppColors.surface2, borderRadius: BorderRadius.circular(AppRadius.card)),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
-                  Text('✦', style: TextStyle(color: AppColors.accent, fontSize: 12)),
-                  const SizedBox(width: 6),
-                  Text('WHY THIS CATEGORY', style: AppTypography.microLabelTracked105.copyWith(color: AppColors.accent)),
+                  Icon(Icons.auto_awesome_rounded, size: 16, color: AppColors.accent),
+                  const SizedBox(width: 8),
+                  Text('Why this category', style: AppTypography.captionStrong.copyWith(color: AppColors.accent)),
                   const Spacer(),
-                  Text(explanation.label, style: AppTypography.microLabel11.copyWith(color: AppColors.onDarkFaint)),
+                  Text(SignalCard.humanize(explanation.label), style: AppTypography.caption.copyWith(color: AppColors.textMuted)),
                 ],
               ),
               const SizedBox(height: 10),
               Text(
                 explanation.body,
-                style: AppTypography.footnote12.copyWith(color: AppColors.onDarkMuted, height: 1.55),
+                style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted),
               ),
             ],
           ),
@@ -203,29 +209,31 @@ class _TransactionSheetBodyState extends ConsumerState<_TransactionSheetBody> {
         ),
         const SizedBox(height: 18),
         if (_feedbackResult != null)
-          Center(child: Text(_feedbackResult!, textAlign: TextAlign.center, style: AppTypography.footnote12.copyWith(color: AppColors.accentDim)))
+          Center(child: Text(_feedbackResult!, textAlign: TextAlign.center, style: AppTypography.bodySmall.copyWith(color: AppColors.accentDim)))
         else ...[
           Row(
             children: [
               Expanded(
-                child: OutlinedButton(
+                child: SecondaryPillButton(
+                  label: 'Looks right',
+                  foreground: AppColors.text,
+                  borderColor: AppColors.surface3,
                   onPressed: _submitting ? null : () => _submitFeedback(txn.category ?? 'Unknown'),
-                  style: OutlinedButton.styleFrom(side: BorderSide(color: AppColors.hairlineLight), padding: const EdgeInsets.symmetric(vertical: 12), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(100))),
-                  child: Text('Looks right', style: AppTypography.buttonLabel12.copyWith(color: AppColors.onLight)),
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: OutlinedButton(
+                child: SecondaryPillButton(
+                  label: 'Wrong category',
+                  foreground: AppColors.text,
+                  borderColor: AppColors.surface3,
                   onPressed: _submitting ? null : _pickWrongCategory,
-                  style: OutlinedButton.styleFrom(side: BorderSide(color: AppColors.hairlineLight), padding: const EdgeInsets.symmetric(vertical: 12), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(100))),
-                  child: Text('Wrong category', style: AppTypography.buttonLabel12.copyWith(color: AppColors.onLight)),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 12),
-          Center(child: Text("Your correction trains Miravelt's merchant memory.", style: AppTypography.microLabel11.copyWith(color: AppColors.onLightFaint))),
+          Center(child: Text("Your correction trains Miravelt's merchant memory.", textAlign: TextAlign.center, style: AppTypography.caption.copyWith(color: AppColors.textMuted))),
         ],
       ],
     );
@@ -233,15 +241,16 @@ class _TransactionSheetBodyState extends ConsumerState<_TransactionSheetBody> {
 
   Widget _detailRow(String label, String value, {Widget? trailing, bool mono = false, bool isLast = false}) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(border: isLast ? null : Border(bottom: BorderSide(color: AppColors.hairlineLight))),
+      constraints: const BoxConstraints(minHeight: 52),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      decoration: BoxDecoration(border: isLast ? null : Border(bottom: BorderSide(color: AppColors.hairline))),
       child: Row(
         children: [
-          Text(label, style: AppTypography.body14.copyWith(fontSize: 13, color: AppColors.onLightMuted)),
+          Text(label, style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted)),
           const Spacer(),
           ?trailing,
           if (trailing == null)
-            Text(value, style: (mono ? AppTypography.meta12 : AppTypography.rowLabel14).copyWith(color: AppColors.onLight)),
+            Text(value, style: (mono ? AppTypography.bodySmall : AppTypography.label).copyWith(color: AppColors.text)),
         ],
       ),
     );
@@ -284,31 +293,31 @@ class _ExplainPanel extends StatelessWidget {
           style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: Size.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
           child: loading
               ? SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.accentDim))
-              : Text('Ask for a deeper explanation', style: AppTypography.buttonLabel12.copyWith(color: AppColors.accentDim)),
+              : Text('Ask for a deeper explanation', style: AppTypography.buttonSmall.copyWith(color: AppColors.accentDim)),
         ),
       );
     }
 
     if (!outcome!.isAvailable) {
-      return Text(outcome!.unavailableReason!, style: AppTypography.footnote12.copyWith(color: AppColors.onLightMuted));
+      return Text(outcome!.unavailableReason!, style: AppTypography.caption.copyWith(color: AppColors.textMuted));
     }
 
     return Container(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: AppColors.hairlineLight.withValues(alpha: 0.35), borderRadius: BorderRadius.circular(14)),
+      decoration: BoxDecoration(color: AppColors.hairline.withValues(alpha: 0.35), borderRadius: BorderRadius.circular(14)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Text('GROUNDED EXPLANATION', style: AppTypography.microLabelTracked105.copyWith(color: AppColors.onLightFaint)),
+              Text('Grounded explanation', style: AppTypography.captionStrong.copyWith(color: AppColors.textMuted)),
               const Spacer(),
               if (outcome!.confidence != null)
-                Text(outcome!.confidence!, style: AppTypography.microLabel11.copyWith(color: AppColors.onLightFaint)),
+                Text(outcome!.confidence!, style: AppTypography.captionStrong.copyWith(color: AppColors.textMuted)),
             ],
           ),
           const SizedBox(height: 8),
-          Text(outcome!.explanation!, style: AppTypography.footnote12.copyWith(color: AppColors.onLight, height: 1.5)),
+          Text(outcome!.explanation!, style: AppTypography.caption.copyWith(color: AppColors.text, height: 1.5)),
         ],
       ),
     );

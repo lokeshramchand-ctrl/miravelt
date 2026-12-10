@@ -14,14 +14,14 @@ class OnboardingScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
-      backgroundColor: AppColors.ink900,
+      backgroundColor: AppColors.bg,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(AppSpacing.md + 8, 20, AppSpacing.md + 8, 30),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Miravelt', style: AppTypography.wordmark14.copyWith(color: AppColors.onDark)),
+              Text('Miravelt', style: AppTypography.wordmark.copyWith(color: AppColors.text)),
               Expanded(
                 child: SingleChildScrollView(
                   child: Column(
@@ -32,12 +32,12 @@ class OnboardingScreen extends ConsumerWidget {
                       const SizedBox(height: 26),
                       Text(
                         'Six months of spending, explained in a minute.',
-                        style: AppTypography.bigHeadline32.copyWith(color: AppColors.onDark),
+                        style: AppTypography.display.copyWith(color: AppColors.text),
                       ),
                       const SizedBox(height: 14),
                       Text(
                         'Add one Google Pay statement. Miravelt reads every transaction, names the merchants, finds the patterns and tells you what changed.',
-                        style: AppTypography.footnote15.copyWith(color: AppColors.onDarkMuted),
+                        style: AppTypography.body.copyWith(color: AppColors.textMuted),
                       ),
                       const SizedBox(height: 24),
                       _numberedStep(1, 'Open Google Pay → Transaction statement'),
@@ -55,7 +55,7 @@ class OnboardingScreen extends ConsumerWidget {
               Center(
                 child: Text(
                   'Stays on your account. Never shared, never sold.',
-                  style: AppTypography.microLabel11.copyWith(color: AppColors.onDarkFaint),
+                  style: AppTypography.captionStrong.copyWith(color: AppColors.textMuted),
                 ),
               ),
             ],
@@ -73,11 +73,11 @@ class OnboardingScreen extends ConsumerWidget {
           width: 22,
           height: 22,
           alignment: Alignment.center,
-          decoration: BoxDecoration(color: AppColors.ink800, border: Border.all(color: AppColors.hairlineDark), shape: BoxShape.circle),
-          child: Text('$number', style: AppTypography.microLabelTracked105.copyWith(color: AppColors.accent, fontSize: 11)),
+          decoration: BoxDecoration(color: AppColors.surface2, border: Border.all(color: AppColors.hairline), shape: BoxShape.circle),
+          child: Text('$number', style: AppTypography.overline.copyWith(color: AppColors.accent)),
         ),
         const SizedBox(width: 12),
-        Expanded(child: Text(text, style: AppTypography.cardBody135.copyWith(color: AppColors.onDarkMuted))),
+        Expanded(child: Text(text, style: AppTypography.body.copyWith(color: AppColors.textMuted))),
       ],
     );
   }
@@ -104,8 +104,8 @@ class _MiniIllustration extends StatelessWidget {
                           ? AppColors.accent
                           : i == heights.length - 3
                               ? AppColors.accentDim
-                              : Colors.white.withValues(alpha: 0.09),
-                      borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
+                              : AppColors.surface3,
+                      borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
                     ),
                   ),
                 ),

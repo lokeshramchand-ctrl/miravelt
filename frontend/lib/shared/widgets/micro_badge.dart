@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_typography.dart';
 
-/// Small uppercase mono pill tag, e.g. "UNUSUAL", "WATCH", "ANALYSING".
+/// Small square-cornered tag, e.g. "UNUSUAL", "ANALYSING".
 class MicroBadge extends StatelessWidget {
   const MicroBadge({super.key, required this.label, required this.tint, required this.foreground});
 
@@ -13,9 +13,9 @@ class MicroBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-      decoration: BoxDecoration(color: tint, borderRadius: BorderRadius.circular(100)),
-      child: Text(label, style: AppTypography.badge95.copyWith(color: foreground)),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+      decoration: BoxDecoration(color: tint, borderRadius: BorderRadius.circular(6)),
+      child: Text(label, style: AppTypography.badge.copyWith(color: foreground)),
     );
   }
 }

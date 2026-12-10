@@ -54,7 +54,7 @@ class _AnalysingScreenState extends ConsumerState<AnalysingScreen> {
     if (!mounted) return;
     if (granted) {
       setState(() => _notifyRequested = true);
-      messenger.showSnackBar(SnackBar(content: const Text("We'll notify you when this finishes."), backgroundColor: AppColors.ink700));
+      messenger.showSnackBar(SnackBar(content: const Text("We'll notify you when this finishes."), backgroundColor: AppColors.surface3));
     } else {
       messenger.showSnackBar(SnackBar(content: const Text('Notifications are turned off for Miravelt in system settings.'), backgroundColor: AppColors.rose));
     }
@@ -74,13 +74,13 @@ class _AnalysingScreenState extends ConsumerState<AnalysingScreen> {
     final jobAsync = ref.watch(jobPollProvider(widget.jobId));
 
     return Scaffold(
-      backgroundColor: AppColors.ink900,
+      backgroundColor: AppColors.bg,
       body: DecoratedBox(
         decoration: BoxDecoration(
           gradient: RadialGradient(
             center: const Alignment(0, -1),
             radius: 1.2,
-            colors: [AppColors.analysingGlowCenter, AppColors.ink900],
+            colors: [AppColors.glow, AppColors.bg],
             stops: const [0, 0.62],
           ),
         ),
@@ -116,8 +116,8 @@ class _AnalysingScreenState extends ConsumerState<AnalysingScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('Your statement', style: AppTypography.rowLabel14.copyWith(color: AppColors.onDark)),
-                        Text('RUNNING IN BACKGROUND', style: AppTypography.microLabel11.copyWith(color: AppColors.onDarkFaint)),
+                        Text('Your statement', style: AppTypography.label.copyWith(color: AppColors.text)),
+                        Text('Running in background', style: AppTypography.captionStrong.copyWith(color: AppColors.textMuted)),
                       ],
                     ),
                     Expanded(
@@ -132,8 +132,8 @@ class _AnalysingScreenState extends ConsumerState<AnalysingScreen> {
                                 centerLabel: RichText(
                                   text: TextSpan(
                                     children: [
-                                      TextSpan(text: '${progress.round()}', style: AppTypography.heroAmount34.copyWith(color: AppColors.onDark)),
-                                      TextSpan(text: '%', style: AppTypography.amountMedium20.copyWith(color: AppColors.onDark)),
+                                      TextSpan(text: '${progress.round()}', style: AppTypography.amountLarge.copyWith(color: AppColors.text)),
+                                      TextSpan(text: '%', style: AppTypography.amountMedium.copyWith(color: AppColors.text)),
                                     ],
                                   ),
                                 ),
@@ -141,12 +141,12 @@ class _AnalysingScreenState extends ConsumerState<AnalysingScreen> {
                               ),
                             ),
                             const SizedBox(height: 28),
-                            Text('Finding your patterns', textAlign: TextAlign.center, style: AppTypography.bigHeadline22.copyWith(color: AppColors.onDark)),
+                            Text('Finding your patterns', textAlign: TextAlign.center, style: AppTypography.titleSmall.copyWith(color: AppColors.text)),
                             const SizedBox(height: 10),
                             Text(
                               'Profiling merchant behaviour - how often you pay them, and how much is normal.',
                               textAlign: TextAlign.center,
-                              style: AppTypography.footnote15.copyWith(color: AppColors.onDarkMuted),
+                              style: AppTypography.body.copyWith(color: AppColors.textMuted),
                             ),
                             const SizedBox(height: 26),
                             for (var i = 0; i < _stageLabels.length; i++) _StageRow(label: _stageLabels[i], state: i < activeIndex ? _StageState.done : i == activeIndex ? _StageState.active : _StageState.pending),
@@ -157,17 +157,17 @@ class _AnalysingScreenState extends ConsumerState<AnalysingScreen> {
                     const SizedBox(height: 14),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
-                      decoration: BoxDecoration(color: AppColors.ink850, border: Border.all(color: AppColors.hairlineDark), borderRadius: BorderRadius.circular(14)),
+                      decoration: BoxDecoration(color: AppColors.surface, border: Border.all(color: AppColors.hairline), borderRadius: BorderRadius.circular(14)),
                       child: Text(
                         "We'll show your top merchant and biggest signal the moment this finishes.",
-                        style: AppTypography.footnote12.copyWith(color: AppColors.onDarkMuted),
+                        style: AppTypography.caption.copyWith(color: AppColors.textMuted),
                       ),
                     ),
                     const SizedBox(height: 14),
                     SecondaryPillButton(
                       label: _notifyRequested ? "We'll notify you" : "Notify me when it's done",
-                      foreground: AppColors.onDark,
-                      borderColor: AppColors.hairlineDark,
+                      foreground: AppColors.text,
+                      borderColor: AppColors.hairline,
                       onPressed: _notifyRequested ? null : _requestNotify,
                     ),
                   ],
@@ -211,11 +211,11 @@ class _StageRow extends StatelessWidget {
                 ),
               )
             else
-              Container(width: 18, height: 18, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: AppColors.onDarkFaint))),
+              Container(width: 18, height: 18, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: AppColors.textFaint))),
             const SizedBox(width: 12),
             Text(
               label,
-              style: (state == _StageState.active ? AppTypography.rowLabel14 : AppTypography.body13).copyWith(color: AppColors.onDark),
+              style: (state == _StageState.active ? AppTypography.label : AppTypography.caption).copyWith(color: AppColors.text),
             ),
           ],
         ),
@@ -236,7 +236,7 @@ class _ErrorBody extends StatelessWidget {
         children: [
           Icon(Icons.error_outline_rounded, color: AppColors.rose, size: 40),
           const SizedBox(height: 16),
-          Text(message, textAlign: TextAlign.center, style: AppTypography.footnote15.copyWith(color: AppColors.onDarkMuted)),
+          Text(message, textAlign: TextAlign.center, style: AppTypography.body.copyWith(color: AppColors.textMuted)),
           const SizedBox(height: 20),
           PrimaryPillButton(label: 'Back to overview', expand: false, onPressed: () => context.go('/shell/overview')),
         ],

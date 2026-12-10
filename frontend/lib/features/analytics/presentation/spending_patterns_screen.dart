@@ -23,12 +23,12 @@ class SpendingPatternsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
-      backgroundColor: AppColors.paper,
+      backgroundColor: AppColors.bg,
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(AppSpacing.gutter, 6, AppSpacing.gutter, 28),
           children: [
-            ScreenBackHeader(title: 'Spending patterns', titleStyle: AppTypography.navTitle15.copyWith(color: AppColors.onLight), dark: false),
+            ScreenBackHeader(title: 'Spending patterns', titleStyle: AppTypography.headline.copyWith(color: AppColors.text)),
             const SizedBox(height: 20),
             const _MoMTrendCard(),
             const SizedBox(height: 26),
@@ -61,21 +61,21 @@ class _MoMTrendCard extends ConsumerWidget {
         final noData = mom.currentSpend == 0 && mom.previousSpend == 0;
         return Container(
           padding: const EdgeInsets.all(17),
-          decoration: BoxDecoration(color: AppColors.card, border: Border.all(color: AppColors.hairlineLight), borderRadius: BorderRadius.circular(AppRadius.card)),
+          decoration: BoxDecoration(color: AppColors.surface, border: Border.all(color: AppColors.hairline), borderRadius: BorderRadius.circular(AppRadius.card)),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('MONTH OVER MONTH', style: AppTypography.microLabelTracked11.copyWith(color: AppColors.onLightFaint)),
+              Text('Month over month', style: AppTypography.captionStrong.copyWith(color: AppColors.textMuted)),
               const SizedBox(height: 10),
               if (noData)
                 Text(
                   'No spending recorded this calendar month or last. Month-over-month compares calendar months, so it fills in once a statement covers them.',
-                  style: AppTypography.footnote12.copyWith(color: AppColors.onLightMuted),
+                  style: AppTypography.caption.copyWith(color: AppColors.textMuted),
                 )
               else ...[
               Row(
                 children: [
-                  Text(formatCurrency(mom.currentSpend), style: AppTypography.heroAmount34.copyWith(color: AppColors.onLight)),
+                  Text(formatCurrency(mom.currentSpend), style: AppTypography.amountLarge.copyWith(color: AppColors.text)),
                   const SizedBox(width: 10),
                   DeltaChip(
                     label: '${mom.isUp ? '▲' : '▼'} ${deltaPercent.abs().round()}%',
@@ -86,7 +86,7 @@ class _MoMTrendCard extends ConsumerWidget {
                 ],
               ),
               const SizedBox(height: 6),
-              Text('vs ${formatCurrency(mom.previousSpend)} last period', style: AppTypography.footnote12.copyWith(color: AppColors.onLightMuted)),
+              Text('vs ${formatCurrency(mom.previousSpend)} last period', style: AppTypography.caption.copyWith(color: AppColors.textMuted)),
               ],
             ],
           ),
@@ -105,7 +105,7 @@ class _CategoryPatternsSection extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SectionHeader(label: 'CATEGORY PATTERNS (30D)', labelColor: AppColors.onLightFaint),
+        const SectionHeader(label: 'Category patterns · 30 days'),
         const SizedBox(height: 4),
         patternsAsync.when(
           loading: () => Column(
@@ -152,7 +152,7 @@ class _MerchantPatternsSection extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SectionHeader(label: 'TOP MERCHANTS', labelColor: AppColors.onLightFaint),
+        const SectionHeader(label: 'Top merchants'),
         const SizedBox(height: 12),
         merchantsAsync.when(
           loading: () => const SkeletonBox(width: double.infinity, height: 140, radius: 16),
@@ -162,7 +162,7 @@ class _MerchantPatternsSection extends ConsumerWidget {
               return const EmptyState(icon: Icons.storefront_outlined, title: 'No merchant patterns yet');
             }
             return Container(
-              decoration: BoxDecoration(color: AppColors.card, border: Border.all(color: AppColors.hairlineLight), borderRadius: BorderRadius.circular(AppRadius.card)),
+              decoration: BoxDecoration(color: AppColors.surface, border: Border.all(color: AppColors.hairline), borderRadius: BorderRadius.circular(AppRadius.card)),
               child: Column(
                 children: [
                   for (var i = 0; i < entries.length; i++) ...[
@@ -172,10 +172,10 @@ class _MerchantPatternsSection extends ConsumerWidget {
                         children: [
                           AvatarChip(
                             initials: (entries[i].merchant?.isNotEmpty == true) ? entries[i].merchant![0].toUpperCase() : '?',
-                            size: 36,
-                            radius: 11,
+                            size: 40,
+                            radius: AppRadius.field,
                             backgroundColor: AppColors.accentTint,
-                            foregroundColor: AppColors.accentInk,
+                            foregroundColor: AppColors.accent,
                           ),
                           const SizedBox(width: 12),
                           Expanded(
@@ -183,16 +183,16 @@ class _MerchantPatternsSection extends ConsumerWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Text(entries[i].merchant ?? 'Unknown', style: AppTypography.rowLabel14.copyWith(color: AppColors.onLight)),
-                                Text('${entries[i].visits} visit${entries[i].visits == 1 ? '' : 's'}', style: AppTypography.meta115.copyWith(color: AppColors.onLightFaint)),
+                                Text(entries[i].merchant ?? 'Unknown', style: AppTypography.label.copyWith(color: AppColors.text)),
+                                Text('${entries[i].visits} visit${entries[i].visits == 1 ? '' : 's'}', style: AppTypography.caption.copyWith(color: AppColors.textFaint)),
                               ],
                             ),
                           ),
-                          Text(formatCurrency(entries[i].spent), style: AppTypography.amountMedium14.copyWith(color: AppColors.onLight)),
+                          Text(formatCurrency(entries[i].spent), style: AppTypography.amountSmall.copyWith(color: AppColors.text)),
                         ],
                       ),
                     ),
-                    if (i != entries.length - 1) Divider(height: 1, color: AppColors.hairlineLight, indent: 62),
+                    if (i != entries.length - 1) Divider(height: 1, color: AppColors.hairline, indent: 62),
                   ],
                 ],
               ),
@@ -217,9 +217,8 @@ class _SubscriptionsSection extends ConsumerWidget {
           loading: () => const SizedBox.shrink(),
           error: (e, _) => const SizedBox.shrink(),
           data: (summary) => SectionHeader(
-            label: 'SUBSCRIPTIONS',
-            labelColor: AppColors.onLightFaint,
-            trailing: Text('${formatCurrency(summary.totalMonthlyBurn)}/mo', style: AppTypography.body14.copyWith(fontSize: 12, color: AppColors.onLightFaint)),
+            label: 'Subscriptions',
+            trailing: Text('${formatCurrency(summary.totalMonthlyBurn)}/mo', style: AppTypography.caption.copyWith(color: AppColors.textFaint)),
           ),
         ),
         const SizedBox(height: 12),
@@ -231,7 +230,7 @@ class _SubscriptionsSection extends ConsumerWidget {
               return const EmptyState(icon: Icons.autorenew_rounded, title: 'No recurring subscriptions detected');
             }
             return Container(
-              decoration: BoxDecoration(color: AppColors.card, border: Border.all(color: AppColors.hairlineLight), borderRadius: BorderRadius.circular(AppRadius.card)),
+              decoration: BoxDecoration(color: AppColors.surface, border: Border.all(color: AppColors.hairline), borderRadius: BorderRadius.circular(AppRadius.card)),
               child: Column(
                 children: [
                   for (var i = 0; i < summary.details.length; i++) ...[
@@ -244,17 +243,17 @@ class _SubscriptionsSection extends ConsumerWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Text(summary.details[i].merchant, style: AppTypography.rowLabel14.copyWith(color: AppColors.onLight)),
+                                Text(summary.details[i].merchant, style: AppTypography.label.copyWith(color: AppColors.text)),
                                 if (summary.details[i].lastBilled != null)
-                                  Text('Last billed ${DateFormat('d MMM').format(summary.details[i].lastBilled!)}', style: AppTypography.meta115.copyWith(color: AppColors.onLightFaint)),
+                                  Text('Last billed ${DateFormat('d MMM').format(summary.details[i].lastBilled!)}', style: AppTypography.caption.copyWith(color: AppColors.textFaint)),
                               ],
                             ),
                           ),
-                          Text('${formatCurrency(summary.details[i].estimatedMonthlyCost)}/mo', style: AppTypography.amountMedium14.copyWith(color: AppColors.onLight)),
+                          Text('${formatCurrency(summary.details[i].estimatedMonthlyCost)}/mo', style: AppTypography.amountSmall.copyWith(color: AppColors.text)),
                         ],
                       ),
                     ),
-                    if (i != summary.details.length - 1) Divider(height: 1, color: AppColors.hairlineLight, indent: 14),
+                    if (i != summary.details.length - 1) Divider(height: 1, color: AppColors.hairline, indent: 14),
                   ],
                 ],
               ),

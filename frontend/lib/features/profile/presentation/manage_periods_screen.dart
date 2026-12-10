@@ -24,7 +24,7 @@ class ManagePeriodsScreen extends ConsumerWidget {
     final periodsAsync = ref.watch(periodsProvider);
 
     return Scaffold(
-      backgroundColor: AppColors.ink900,
+      backgroundColor: AppColors.bg,
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -39,13 +39,13 @@ class ManagePeriodsScreen extends ConsumerWidget {
                   padding: const EdgeInsets.all(AppSpacing.gutter),
                   itemCount: 4,
                   separatorBuilder: (_, _) => const SizedBox(height: 10),
-                  itemBuilder: (context, index) => const SkeletonBox(width: double.infinity, height: 68, radius: AppRadius.card, dark: true),
+                  itemBuilder: (context, index) => const SkeletonBox(width: double.infinity, height: 68, radius: AppRadius.card),
                 ),
-                error: (e, _) => ErrorRetry(dark: true, message: 'Could not load periods.', onRetry: () => ref.invalidate(periodsProvider)),
+                error: (e, _) => ErrorRetry(message: 'Could not load periods.', onRetry: () => ref.invalidate(periodsProvider)),
                 data: (periods) {
                   if (periods.isEmpty) {
                     return const EmptyState(
-                      dark: true,
+                      
                       icon: Icons.folder_open_outlined,
                       title: 'No periods yet',
                       subtitle: 'Statements you add will show up here.',
@@ -84,7 +84,7 @@ class _PeriodTileState extends ConsumerState<_PeriodTile> {
     final period = widget.period;
     final card = Container(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: AppColors.ink850, border: Border.all(color: AppColors.hairlineDark), borderRadius: BorderRadius.circular(AppRadius.card)),
+      decoration: BoxDecoration(color: AppColors.surface, border: Border.all(color: AppColors.hairline), borderRadius: BorderRadius.circular(AppRadius.card)),
       child: Row(
         children: [
           Expanded(
@@ -92,9 +92,9 @@ class _PeriodTileState extends ConsumerState<_PeriodTile> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(formatPeriodRange(period.periodStart, period.periodEnd), style: AppTypography.rowLabel145.copyWith(color: AppColors.onDark)),
+                Text(formatPeriodRange(period.periodStart, period.periodEnd), style: AppTypography.label.copyWith(color: AppColors.text)),
                 const SizedBox(height: 4),
-                Text('${period.originalFilename} · ${period.transactionCount} txns', style: AppTypography.meta115.copyWith(color: AppColors.onDarkFaint)),
+                Text('${period.originalFilename} · ${period.transactionCount} txns', style: AppTypography.caption.copyWith(color: AppColors.textFaint)),
               ],
             ),
           ),
@@ -121,14 +121,14 @@ class _PeriodTileState extends ConsumerState<_PeriodTile> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: AppColors.ink850,
-        title: Text('Delete this period?', style: AppTypography.rowLabel14.copyWith(color: AppColors.onDark)),
+        backgroundColor: AppColors.surface,
+        title: Text('Delete this period?', style: AppTypography.label.copyWith(color: AppColors.text)),
         content: Text(
           'This permanently deletes ${period.originalFilename} and all ${period.transactionCount} of its transactions. This cannot be undone.',
-          style: AppTypography.footnote12.copyWith(color: AppColors.onDarkMuted),
+          style: AppTypography.caption.copyWith(color: AppColors.textMuted),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text('Cancel', style: TextStyle(color: AppColors.onDarkMuted))),
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text('Cancel', style: TextStyle(color: AppColors.textMuted))),
           TextButton(onPressed: () => Navigator.of(context).pop(true), child: Text('Delete', style: TextStyle(color: AppColors.rose))),
         ],
       ),
@@ -140,7 +140,7 @@ class _PeriodTileState extends ConsumerState<_PeriodTile> {
     try {
       await ref.read(statementsRepositoryProvider).delete(period.id);
       ref.invalidate(periodsProvider);
-      messenger.showSnackBar(SnackBar(content: Text('${period.originalFilename} deleted'), backgroundColor: AppColors.ink700));
+      messenger.showSnackBar(SnackBar(content: Text('${period.originalFilename} deleted'), backgroundColor: AppColors.surface3));
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() => _deleting = false);

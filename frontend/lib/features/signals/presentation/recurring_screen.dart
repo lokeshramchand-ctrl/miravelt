@@ -23,7 +23,7 @@ class RecurringScreen extends ConsumerWidget {
     final analyticsAsync = ref.watch(currentPeriodAnalyticsProvider);
 
     return Scaffold(
-      backgroundColor: AppColors.paper,
+      backgroundColor: AppColors.bg,
       body: SafeArea(
         child: analyticsAsync.when(
           loading: () => Center(child: CircularProgressIndicator(color: AppColors.accent)),
@@ -37,22 +37,22 @@ class RecurringScreen extends ConsumerWidget {
             return ListView(
               children: [
                 Container(
-                  color: AppColors.ink900,
+                  color: AppColors.bg,
                   padding: const EdgeInsets.fromLTRB(AppSpacing.gutter, 6, AppSpacing.gutter, 26),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const ScreenBackHeader(title: 'Recurring'),
                       const SizedBox(height: 14),
-                      Text('COMMITTED EVERY MONTH', style: AppTypography.microLabel11.copyWith(color: AppColors.onDarkFaint)),
+                      Text('Committed every month', style: AppTypography.captionStrong.copyWith(color: AppColors.textMuted)),
                       const SizedBox(height: 4),
-                      Text(formatCurrency(totalMonthly), style: AppTypography.heroAmount40.copyWith(color: AppColors.onDark)),
+                      Text(formatCurrency(totalMonthly), style: AppTypography.amountHero.copyWith(color: AppColors.text)),
                       const SizedBox(height: 20),
                       Row(
                         children: [
-                          _stat('DETECTED', '${payments.length}'),
-                          _stat('SHARE OF OUTFLOW', '${shareOfOutflow.round()}%'),
-                          _stat('AVG REGULARITY', '${avgRegularity.round()}%', color: AppColors.amber),
+                          _stat('Detected', '${payments.length}'),
+                          _stat('Share of outflow', '${shareOfOutflow.round()}%'),
+                          _stat('Avg regularity', '${avgRegularity.round()}%', color: AppColors.amber),
                         ],
                       ),
                     ],
@@ -78,7 +78,7 @@ class RecurringScreen extends ConsumerWidget {
                       Text(
                         'Detected from payment regularity in your statements - no bank connection, no card access.',
                         textAlign: TextAlign.center,
-                        style: AppTypography.footnote12.copyWith(color: AppColors.onLightFaint),
+                        style: AppTypography.caption.copyWith(color: AppColors.textFaint),
                       ),
                     ],
                   ),
@@ -96,9 +96,9 @@ class RecurringScreen extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: AppTypography.microLabel11.copyWith(color: AppColors.onDarkFaint)),
+          Text(label, style: AppTypography.captionStrong.copyWith(color: AppColors.textMuted)),
           const SizedBox(height: 4),
-          Text(value, style: AppTypography.amountMedium15.copyWith(color: color ?? AppColors.onDark)),
+          Text(value, style: AppTypography.amountSmall.copyWith(color: color ?? AppColors.text)),
         ],
       ),
     );
@@ -120,7 +120,7 @@ class _SubscriptionCard extends StatelessWidget {
 
     final card = Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: AppColors.card, border: Border.all(color: AppColors.hairlineLight), borderRadius: BorderRadius.circular(AppRadius.card)),
+      decoration: BoxDecoration(color: AppColors.surface, border: Border.all(color: AppColors.hairline), borderRadius: BorderRadius.circular(AppRadius.card)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -139,16 +139,16 @@ class _SubscriptionCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(payment.merchant, style: AppTypography.rowLabel145.copyWith(color: AppColors.onLight)),
-                    Text('${payment.occurrences} occurrences this period', style: AppTypography.meta115.copyWith(color: AppColors.onLightFaint)),
+                    Text(payment.merchant, style: AppTypography.label.copyWith(color: AppColors.text)),
+                    Text('${payment.occurrences} occurrences this period', style: AppTypography.caption.copyWith(color: AppColors.textFaint)),
                   ],
                 ),
               ),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text(formatCurrency(payment.estimatedMonthlyCost), style: AppTypography.amountMedium16.copyWith(color: AppColors.onLight)),
-                  Text('per month', style: AppTypography.microLabel11.copyWith(color: AppColors.onLightFaint)),
+                  Text(formatCurrency(payment.estimatedMonthlyCost), style: AppTypography.amount.copyWith(color: AppColors.text)),
+                  Text('per month', style: AppTypography.captionStrong.copyWith(color: AppColors.textMuted)),
                 ],
               ),
             ],
@@ -159,7 +159,7 @@ class _SubscriptionCard extends StatelessWidget {
             color: color,
             startLabel: '',
             endLabel: '',
-            centerLabel: '${(payment.periodicityScore * 100).round()}% REGULAR',
+            centerLabel: '${(payment.periodicityScore * 100).round()}% regular',
           ),
         ],
       ),

@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../statements/domain/statement_analytics.dart';
 import '../../../core/theme/app_radius.dart';
+import '../../../core/theme/app_shadows.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/formatters.dart';
@@ -43,7 +44,7 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
     final periodsAsync = ref.watch(periodsProvider);
 
     return Scaffold(
-      backgroundColor: AppColors.paper,
+      backgroundColor: AppColors.bg,
       body: periodsAsync.when(
         loading: () => const _OverviewSkeleton(),
         error: (error, _) => ErrorRetry(onRetry: () => ref.invalidate(periodsProvider)),
@@ -77,12 +78,12 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
                 children: [
                   _Header(period: current),
                   Padding(
-                    padding: EdgeInsets.fromLTRB(AppSpacing.gutter, 24, AppSpacing.gutter, AppSpacing.navClearance + MediaQuery.of(context).padding.bottom),
+                    padding: EdgeInsets.fromLTRB(AppSpacing.gutter, AppSpacing.section, AppSpacing.gutter, AppSpacing.navClearance + MediaQuery.of(context).padding.bottom),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         _SignalsPreview(),
-                        const SizedBox(height: 26),
+                        const SizedBox(height: AppSpacing.section),
                         _CategoryBreakdown(expanded: _categoriesExpanded, onExpand: () => setState(() => _categoriesExpanded = true)),
                       ],
                     ),
@@ -115,9 +116,8 @@ class _Header extends ConsumerWidget {
       _ => null,
     };
 
-    return Container(
-      color: AppColors.ink900,
-      padding: EdgeInsets.fromLTRB(AppSpacing.gutter, MediaQuery.of(context).padding.top + 6, AppSpacing.gutter, 26),
+    return Padding(
+      padding: EdgeInsets.fromLTRB(AppSpacing.gutter, MediaQuery.of(context).padding.top + 8, AppSpacing.gutter, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -128,16 +128,6 @@ class _Header extends ConsumerWidget {
                 onTap: () => showPeriodSwitcher(context, ref),
               ),
               const Spacer(),
-              ExcludeSemantics(
-                child: Container(
-                  width: 34,
-                  height: 34,
-                  margin: const EdgeInsets.only(right: 10),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(color: AppColors.ink800, border: Border.all(color: AppColors.hairlineDark), shape: BoxShape.circle),
-                  child: Icon(Icons.notifications_none_rounded, size: 17, color: AppColors.onDarkMuted),
-                ),
-              ),
               Semantics(
                 button: true,
                 label: 'Open profile',
@@ -151,7 +141,7 @@ class _Header extends ConsumerWidget {
                       child: UserAvatar(
                         seed: avatarSeed,
                         initials: initials,
-                        size: 34,
+                        size: 40,
                         gradient: LinearGradient(colors: [AppColors.accent, AppColors.accentDim]),
                         foregroundColor: AppColors.accentInk,
                       ),
@@ -161,124 +151,124 @@ class _Header extends ConsumerWidget {
               ),
             ],
           ),
-          const SizedBox(height: 22),
-          Text('NET FLOW · ${_spanLabel(period)}', style: AppTypography.microLabel11.copyWith(color: AppColors.onDarkFaint)),
-          const SizedBox(height: 6),
-          analyticsAsync.when(
-            loading: () => const Padding(
-              padding: EdgeInsets.symmetric(vertical: 4),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SkeletonBox(width: 180, height: 40, dark: true),
-                  SizedBox(height: 16),
-                  SkeletonBox(width: double.infinity, height: 8, radius: 4, dark: true),
-                  SizedBox(height: 14),
-                  SkeletonBox(width: 120, height: 30, dark: true),
-                ],
-              ),
+          const SizedBox(height: 16),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              border: Border.all(color: AppColors.hairline),
+              borderRadius: BorderRadius.circular(AppRadius.card + 4),
+              boxShadow: AppShadows.card,
             ),
-            error: (e, _) => Text('Could not load analytics.', style: AppTypography.footnote12.copyWith(color: AppColors.rose)),
-            data: (analytics) {
-              if (analytics == null) return const SizedBox.shrink();
-              final net = analytics.totalIncome - analytics.totalSpend;
-              double? deltaPercent;
-              final previous = previousAsync.valueOrNull;
-              if (previous != null) {
-                final prevNet = previous.totalIncome - previous.totalSpend;
-                // Chip communicates how outflow trended, not raw net: rose+▲
-                // means you're further in the red than last period, accent+▼
-                // means it improved - matches the mock's "▲12%" rose chip
-                // sitting next to a negative net-flow hero.
-                if (prevNet != 0) deltaPercent = (prevNet - net) / prevNet.abs() * 100;
-              }
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Net flow · ${_spanLabel(period)}', style: AppTypography.caption.copyWith(color: AppColors.textMuted)),
+                const SizedBox(height: 8),
+                analyticsAsync.when(
+                  loading: () => const Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(formatCurrency(net), style: AppTypography.heroAmount44.copyWith(color: AppColors.onDark)),
-                      if (deltaPercent != null) ...[
-                        const SizedBox(width: 10),
-                        DeltaChip(
-                          label: '${deltaPercent >= 0 ? '▲' : '▼'} ${deltaPercent.abs().round()}%',
-                          up: deltaPercent >= 0,
-                          tint: (deltaPercent >= 0 ? AppColors.rose : AppColors.accent).withValues(alpha: 0.16),
-                          foreground: deltaPercent >= 0 ? AppColors.rose : AppColors.accent,
+                      SkeletonBox(width: 190, height: 44),
+                      SizedBox(height: 20),
+                      SkeletonBox(width: double.infinity, height: 10, radius: 5),
+                      SizedBox(height: 16),
+                      SkeletonBox(width: double.infinity, height: 44),
+                    ],
+                  ),
+                  error: (e, _) => Text('Could not load this period’s totals.', style: AppTypography.body.copyWith(color: AppColors.rose)),
+                  data: (analytics) {
+                    if (analytics == null) return const SizedBox.shrink();
+                    final net = analytics.totalIncome - analytics.totalSpend;
+                    double? netChange;
+                    final previous = previousAsync.valueOrNull;
+                    if (previous != null) {
+                      final prevNet = previous.totalIncome - previous.totalSpend;
+                      // Arrow follows net flow itself; colour says whether that's good.
+                      if (prevNet != 0) netChange = (net - prevNet) / prevNet.abs() * 100;
+                    }
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 10,
+                          runSpacing: 8,
+                          children: [
+                            Text(formatCurrency(net), style: AppTypography.amountHero.copyWith(color: AppColors.text)),
+                            if (netChange != null)
+                              DeltaChip(
+                                label: '${netChange >= 0 ? '▲' : '▼'} ${netChange.abs().round()}% vs last period',
+                                up: netChange >= 0,
+                                tint: netChange >= 0 ? AppColors.accentTint : AppColors.roseTint,
+                                foreground: netChange >= 0 ? AppColors.accent : AppColors.rose,
+                              ),
+                          ],
                         ),
+                        const SizedBox(height: 20),
+                        Semantics(
+                          label: 'Sent ${formatCurrency(analytics.totalSpend)} of ${formatCurrency(analytics.totalIncome)} received',
+                          excludeSemantics: true,
+                          child: SizedBox(
+                            height: 10,
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Expanded(
+                                  flex: analytics.totalSpend.round().clamp(1, 1 << 30),
+                                  child: DecoratedBox(decoration: BoxDecoration(color: AppColors.rose, borderRadius: BorderRadius.circular(5))),
+                                ),
+                                const SizedBox(width: 4),
+                                Expanded(
+                                  flex: analytics.totalIncome.round().clamp(1, 1 << 30),
+                                  child: DecoratedBox(decoration: BoxDecoration(color: AppColors.accent, borderRadius: BorderRadius.circular(5))),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        Row(
+                          children: [
+                            Expanded(child: _FlowStat(label: 'Sent', glyph: Icons.north_east_rounded, color: AppColors.rose, amount: analytics.totalSpend)),
+                            Container(width: 1, height: 40, color: AppColors.hairline),
+                            const SizedBox(width: 16),
+                            Expanded(child: _FlowStat(label: 'Received', glyph: Icons.south_west_rounded, color: AppColors.accent, amount: analytics.totalIncome)),
+                          ],
+                        ),
+                        if (period.reconciliationOk != null) ...[
+                          const SizedBox(height: 16),
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                            decoration: BoxDecoration(color: AppColors.surface2, borderRadius: BorderRadius.circular(AppRadius.field)),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  period.reconciliationOk! ? Icons.verified_rounded : Icons.info_outline_rounded,
+                                  size: 18,
+                                  color: period.reconciliationOk! ? AppColors.accent : AppColors.amber,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    period.reconciliationOk!
+                                        ? "Matches the statement's own totals"
+                                        : "Doesn't quite match the statement's declared totals",
+                                    style: AppTypography.caption.copyWith(color: AppColors.textMuted),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ],
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
-                    child: SizedBox(
-                      height: 8,
-                      child: Row(
-                        children: [
-                          Expanded(
-                          flex: analytics.totalSpend.round().clamp(1, 1 << 30),
-                          child: Container(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(colors: [AppColors.rose, AppColors.roseFlowGradientEnd]),
-                            ),
-                          ),
-                        ),
-                          const SizedBox(width: 3),
-                          Expanded(flex: analytics.totalIncome.round().clamp(1, 1 << 30), child: Container(color: AppColors.accent)),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('SENT', style: AppTypography.microLabel11.copyWith(color: AppColors.onDarkFaint)),
-                          Text(formatCurrency(analytics.totalSpend), style: AppTypography.amountMedium17.copyWith(color: AppColors.onDark)),
-                        ],
-                      ),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text('RECEIVED', style: AppTypography.microLabel11.copyWith(color: AppColors.onDarkFaint)),
-                          Text(formatCurrency(analytics.totalIncome), style: AppTypography.amountMedium17.copyWith(color: AppColors.accentDim)),
-                        ],
-                      ),
-                    ],
-                  ),
-                  if (period.reconciliationOk != null) ...[
-                    const SizedBox(height: 14),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
-                      decoration: BoxDecoration(color: AppColors.ink850, border: Border.all(color: AppColors.hairlineDark), borderRadius: BorderRadius.circular(AppRadius.field)),
-                      child: Row(
-                        children: [
-                          Icon(
-                            period.reconciliationOk! ? Icons.check_rounded : Icons.info_outline_rounded,
-                            size: 15,
-                            color: period.reconciliationOk! ? AppColors.accent : AppColors.amber,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              period.reconciliationOk!
-                                  ? "Reconciled against the statement's own totals"
-                                  : "Doesn't quite match the statement's declared totals",
-                              style: AppTypography.body14.copyWith(fontSize: 12, color: AppColors.onDarkMuted),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ],
-              );
-            },
+                    );
+                  },
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -287,7 +277,33 @@ class _Header extends ConsumerWidget {
 
   String _spanLabel(Statement period) {
     final months = (period.periodEnd.year - period.periodStart.year) * 12 + (period.periodEnd.month - period.periodStart.month) + 1;
-    return months <= 1 ? '1 MONTH' : '$months MONTHS';
+    return months <= 1 ? '1 month' : '$months months';
+  }
+}
+
+class _FlowStat extends StatelessWidget {
+  const _FlowStat({required this.label, required this.glyph, required this.color, required this.amount});
+  final String label;
+  final IconData glyph;
+  final Color color;
+  final double amount;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(glyph, size: 15, color: color),
+            const SizedBox(width: 4),
+            Text(label, style: AppTypography.caption.copyWith(color: AppColors.textMuted)),
+          ],
+        ),
+        const SizedBox(height: 2),
+        Text(formatCurrency(amount), style: AppTypography.amount.copyWith(color: AppColors.text)),
+      ],
+    );
   }
 }
 
@@ -299,17 +315,16 @@ class _SignalsPreview extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SectionHeader(
-          label: 'SIGNALS',
-          labelColor: AppColors.onLightFaint,
-          trailing: TextActionLink(label: 'All →', onPressed: () => context.go('/shell/signals')),
+          label: 'Signals',
+          trailing: TextActionLink(label: 'See all', onPressed: () => context.go('/shell/signals')),
         ),
         const SizedBox(height: 12),
         insightsAsync.when(
           loading: () => const Column(children: [SkeletonBox(width: double.infinity, height: 74, radius: 16), SizedBox(height: 12), SkeletonBox(width: double.infinity, height: 74, radius: 16)]),
-          error: (e, _) => Text('Could not load signals.', style: AppTypography.footnote12.copyWith(color: AppColors.onLightMuted)),
+          error: (e, _) => Text('Could not load signals. Pull down to try again.', style: AppTypography.body.copyWith(color: AppColors.textMuted)),
           data: (insights) {
             if (insights.isEmpty) {
-              return Text('No signals yet for this period.', style: AppTypography.footnote12.copyWith(color: AppColors.onLightMuted));
+              return Text('No signals yet for this period.', style: AppTypography.body.copyWith(color: AppColors.textMuted));
             }
             final preview = insights.take(2).toList();
             return Column(
@@ -317,9 +332,8 @@ class _SignalsPreview extends ConsumerWidget {
                 for (var i = 0; i < preview.length; i++) ...[
                   SignalCard(
                     kind: preview[i].severity.signalKind,
-                    subtype: preview[i].type.toUpperCase(),
+                    subtype: preview[i].type,
                     body: preview[i].message,
-                    dark: false,
                     entranceDelayMs: i * 60,
                   ),
                   if (i != preview.length - 1) const SizedBox(height: 12),
@@ -369,9 +383,8 @@ class _CategoryBreakdown extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SectionHeader(
-              label: 'WHERE IT WENT',
-              labelColor: AppColors.onLightFaint,
-              trailing: Text('of ${formatCurrency(totalOfShown)}', style: AppTypography.body14.copyWith(fontSize: 12, color: AppColors.onLightFaint)),
+              label: 'Where it went',
+              trailing: Text('${formatCurrency(totalOfShown)} spent', style: AppTypography.caption.copyWith(color: AppColors.textMuted)),
             ),
             const SizedBox(height: 4),
             for (final entry in visible)
@@ -400,7 +413,7 @@ class _CategoryBreakdown extends ConsumerWidget {
     if (match == null || match.totalAmount == 0) return null;
     final delta = (current - match.totalAmount) / match.totalAmount * 100;
     final arrow = delta <= 0 ? '↓' : '↑';
-    return '$arrow ${delta.abs().round()}% vs previous period';
+    return '$arrow ${delta.abs().round()}% vs last period';
   }
 }
 
@@ -430,9 +443,9 @@ class _ProcessingPlaceholder extends ConsumerWidget {
           children: [
             CircularProgressIndicator(color: AppColors.accent),
             const SizedBox(height: 20),
-            Text("We're still analysing your statement", textAlign: TextAlign.center, style: AppTypography.bigHeadline22.copyWith(color: AppColors.onLight)),
+            Text("We're still analysing your statement", textAlign: TextAlign.center, style: AppTypography.titleSmall.copyWith(color: AppColors.text)),
             const SizedBox(height: 8),
-            Text(period.originalFilename, textAlign: TextAlign.center, style: AppTypography.footnote12.copyWith(color: AppColors.onLightMuted)),
+            Text(period.originalFilename, textAlign: TextAlign.center, style: AppTypography.caption.copyWith(color: AppColors.textMuted)),
             const SizedBox(height: 20),
             if (period.currentJobId != null)
               PrimaryPillButton(
@@ -459,32 +472,25 @@ class _OverviewSkeleton extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            color: AppColors.ink900,
-            padding: EdgeInsets.fromLTRB(AppSpacing.gutter, MediaQuery.of(context).padding.top + 6, AppSpacing.gutter, 26),
+          Padding(
+            padding: EdgeInsets.fromLTRB(AppSpacing.gutter, MediaQuery.of(context).padding.top + 8, AppSpacing.gutter, 0),
             child: const Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    SkeletonBox(width: 96, height: 30, radius: 100, dark: true),
+                    SkeletonBox(width: 120, height: 40, radius: 100),
                     Spacer(),
-                    SkeletonBox(width: 34, height: 34, radius: 17, dark: true),
-                    SizedBox(width: 10),
-                    SkeletonBox(width: 34, height: 34, radius: 17, dark: true),
+                    SkeletonBox(width: 40, height: 40, radius: 20),
                   ],
                 ),
-                SizedBox(height: 26),
-                SkeletonBox(width: 140, height: 12, dark: true),
-                SizedBox(height: 10),
-                SkeletonBox(width: 180, height: 40, dark: true),
                 SizedBox(height: 16),
-                SkeletonBox(width: double.infinity, height: 8, radius: 4, dark: true),
+                SkeletonBox(width: double.infinity, height: 210, radius: 26),
               ],
             ),
           ),
           Padding(
-            padding: EdgeInsets.fromLTRB(AppSpacing.gutter, 24, AppSpacing.gutter, AppSpacing.navClearance + MediaQuery.of(context).padding.bottom),
+            padding: EdgeInsets.fromLTRB(AppSpacing.gutter, AppSpacing.section, AppSpacing.gutter, AppSpacing.navClearance + MediaQuery.of(context).padding.bottom),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

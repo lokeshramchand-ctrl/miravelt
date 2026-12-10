@@ -16,7 +16,7 @@ import 'app_update_state.dart';
 /// than the one installed. Self-hosted equivalent of a Play Store update
 /// prompt - see routers/app_updates.py.
 Future<void> showAppUpdateSheet(BuildContext context) {
-  return showMiraveltSheet<void>(context, dark: true, isScrollControlled: false, child: const _AppUpdateSheetBody());
+  return showMiraveltSheet<void>(context, isScrollControlled: false, child: const _AppUpdateSheetBody());
 }
 
 class _AppUpdateSheetBody extends ConsumerWidget {
@@ -52,7 +52,7 @@ class _AppUpdateSheetBody extends ConsumerWidget {
               width: 42,
               height: 42,
               alignment: Alignment.center,
-              decoration: BoxDecoration(color: AppColors.ink700, border: Border.all(color: AppColors.hairlineDark), borderRadius: BorderRadius.circular(AppRadius.field)),
+              decoration: BoxDecoration(color: AppColors.surface3, border: Border.all(color: AppColors.hairline), borderRadius: BorderRadius.circular(AppRadius.field)),
               child: Icon(Icons.system_update_alt_rounded, color: AppColors.accent, size: 20),
             ),
             const SizedBox(width: 12),
@@ -61,9 +61,9 @@ class _AppUpdateSheetBody extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text('Update available', style: AppTypography.rowLabel14.copyWith(color: AppColors.onDark, fontSize: 16)),
+                  Text('Update available', style: AppTypography.label.copyWith(color: AppColors.text)),
                   const SizedBox(height: 2),
-                  Text('Version ${info.versionName}', style: AppTypography.meta115.copyWith(color: AppColors.onDarkFaint)),
+                  Text('Version ${info.versionName}', style: AppTypography.caption.copyWith(color: AppColors.textFaint)),
                 ],
               ),
             ),
@@ -73,20 +73,20 @@ class _AppUpdateSheetBody extends ConsumerWidget {
           const SizedBox(height: 16),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
-            decoration: BoxDecoration(color: AppColors.ink800, border: Border.all(color: AppColors.hairlineDark), borderRadius: BorderRadius.circular(14)),
-            child: Text(info.releaseNotes, style: AppTypography.footnote12.copyWith(color: AppColors.onDarkMuted, height: 1.5)),
+            decoration: BoxDecoration(color: AppColors.surface2, border: Border.all(color: AppColors.hairline), borderRadius: BorderRadius.circular(14)),
+            child: Text(info.releaseNotes, style: AppTypography.caption.copyWith(color: AppColors.textMuted, height: 1.5)),
           ),
         ],
         const SizedBox(height: 20),
         if (state.stage == AppUpdateStage.downloading) ...[
           SweepProgressBar(percent: state.progressPercent),
           const SizedBox(height: 8),
-          Text('DOWNLOADING · ${state.progressPercent.round()}%', style: AppTypography.meta115.copyWith(color: AppColors.onDarkMuted)),
+          Text('DOWNLOADING · ${state.progressPercent.round()}%', style: AppTypography.caption.copyWith(color: AppColors.textMuted)),
           const SizedBox(height: 18),
           SecondaryPillButton(
             label: 'Cancel',
-            foreground: AppColors.onDarkMuted,
-            borderColor: AppColors.hairlineDark,
+            foreground: AppColors.textMuted,
+            borderColor: AppColors.hairline,
             onPressed: controller.cancelDownload,
           ),
         ] else if (state.stage == AppUpdateStage.readyToInstall) ...[
@@ -95,7 +95,7 @@ class _AppUpdateSheetBody extends ConsumerWidget {
             children: [
               SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.accent)),
               const SizedBox(width: 10),
-              Text('Opening installer…', style: AppTypography.footnote12.copyWith(color: AppColors.onDarkMuted)),
+              Text('Opening installer…', style: AppTypography.caption.copyWith(color: AppColors.textMuted)),
             ],
           ),
         ] else ...[
@@ -103,7 +103,7 @@ class _AppUpdateSheetBody extends ConsumerWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
               decoration: BoxDecoration(color: AppColors.amberTint, borderRadius: BorderRadius.circular(14)),
-              child: Text(state.errorMessage!, style: AppTypography.footnote12.copyWith(color: AppColors.amberTextOnTint)),
+              child: Text(state.errorMessage!, style: AppTypography.caption.copyWith(color: AppColors.amberInk)),
             ),
             const SizedBox(height: 14),
           ],
@@ -111,8 +111,8 @@ class _AppUpdateSheetBody extends ConsumerWidget {
           const SizedBox(height: 10),
           SecondaryPillButton(
             label: 'Later',
-            foreground: AppColors.onDarkMuted,
-            borderColor: AppColors.hairlineDark,
+            foreground: AppColors.textMuted,
+            borderColor: AppColors.hairline,
             onPressed: () => Navigator.of(context).pop(),
           ),
         ],

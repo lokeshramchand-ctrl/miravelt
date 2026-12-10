@@ -14,8 +14,8 @@ neither platform can use directly:
   canvas or the corners get clipped. Older launchers fall back to the legacy
   square bitmaps, which get their own rounded-rect plate here.
 
-BACKGROUND is AppColors.ink900 (lib/core/theme/app_colors.dart), so the icon
-plate matches the app's own dark surface.
+BACKGROUND is the original ink #0D0F15 (values/ic_launcher_background.xml), close
+to the dark theme's AppColors.bg, so the icon plate matches the app's dark surface.
 """
 
 import json
@@ -30,7 +30,7 @@ IOS_APPICON = os.path.join(
     REPO_ROOT, "frontend", "ios", "Runner", "Assets.xcassets", "AppIcon.appiconset"
 )
 
-BACKGROUND = (13, 15, 21)  # #0D0F15 - oklch(0.17 0.012 265), AppColors.ink900
+BACKGROUND = (13, 15, 21)  # #0D0F15 - oklch(0.17 0.012 265), values/ic_launcher_background.xml
 
 # Fraction of the canvas the artwork's longest side occupies.
 IOS_SCALE = 0.72

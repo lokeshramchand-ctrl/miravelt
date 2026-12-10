@@ -6,17 +6,17 @@ import '../../core/theme/app_colors.dart';
 /// A shimmering placeholder block, matching the design's `vshimmer` sweep
 /// (1.4s linear infinite) used for loading avatars/text lines/rows.
 class SkeletonBox extends StatelessWidget {
-  const SkeletonBox({super.key, required this.width, required this.height, this.radius = 8, this.dark = false});
+  const SkeletonBox({super.key, required this.width, required this.height, this.radius = 10});
 
   final double width;
   final double height;
   final double radius;
-  final bool dark;
+
 
   @override
   Widget build(BuildContext context) {
-    final base = dark ? AppColors.skeletonBaseDark : AppColors.skeletonBase;
-    final highlight = dark ? AppColors.skeletonHighlightDark : AppColors.skeletonHighlight;
+    final base = AppColors.skeletonBase;
+    final highlight = AppColors.skeletonHighlight;
     return Shimmer.fromColors(
       baseColor: base,
       highlightColor: highlight,
@@ -32,9 +32,8 @@ class SkeletonBox extends StatelessWidget {
 
 /// A skeleton transaction/list row: circular avatar + two text bars.
 class SkeletonListRow extends StatelessWidget {
-  const SkeletonListRow({super.key, this.dark = false});
+  const SkeletonListRow({super.key});
 
-  final bool dark;
 
   @override
   Widget build(BuildContext context) {
@@ -44,15 +43,15 @@ class SkeletonListRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 10),
         child: Row(
           children: [
-            SkeletonBox(width: 38, height: 38, radius: 12, dark: dark),
+            const SkeletonBox(width: 42, height: 42, radius: 14),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SkeletonBox(width: MediaQuery.of(context).size.width * 0.42, height: 13, dark: dark),
+                  SkeletonBox(width: MediaQuery.of(context).size.width * 0.42, height: 13),
                   const SizedBox(height: 6),
-                  SkeletonBox(width: MediaQuery.of(context).size.width * 0.28, height: 11, dark: dark),
+                  SkeletonBox(width: MediaQuery.of(context).size.width * 0.28, height: 11),
                 ],
               ),
             ),

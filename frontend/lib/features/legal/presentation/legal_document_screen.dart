@@ -14,25 +14,25 @@ class LegalDocumentScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.paper,
+      backgroundColor: AppColors.bg,
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(AppSpacing.gutter, 6, AppSpacing.gutter, 32),
           children: [
-            ScreenBackHeader(title: document.title, titleStyle: AppTypography.screenTitle24, dark: false),
+            ScreenBackHeader(title: document.title, titleStyle: AppTypography.title),
             const SizedBox(height: 4),
-            Text('Last updated ${document.lastUpdated}', style: AppTypography.meta12.copyWith(color: AppColors.onLightFaint)),
+            Text('Last updated ${document.lastUpdated}', style: AppTypography.caption.copyWith(color: AppColors.textFaint)),
             const SizedBox(height: 16),
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(color: AppColors.amber.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
-              child: Text(document.intro, style: AppTypography.footnote15.copyWith(color: AppColors.onLight, height: 1.5)),
+              child: Text(document.intro, style: AppTypography.body.copyWith(color: AppColors.text, height: 1.5)),
             ),
             const SizedBox(height: 26),
             for (final section in document.sections) ...[
-              Text(section.heading, style: AppTypography.rowLabel14.copyWith(color: AppColors.onLight, fontSize: 16)),
+              Text(section.heading, style: AppTypography.label.copyWith(color: AppColors.text)),
               const SizedBox(height: 8),
-              Text(section.body, style: AppTypography.footnote15.copyWith(color: AppColors.onLightMuted, height: 1.55)),
+              Text(section.body, style: AppTypography.body.copyWith(color: AppColors.textMuted, height: 1.55)),
               const SizedBox(height: 24),
             ],
           ],

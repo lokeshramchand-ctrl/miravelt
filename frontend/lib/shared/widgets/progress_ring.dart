@@ -34,13 +34,13 @@ class ProgressRing extends StatelessWidget {
         ],
       ),
       child: CustomPaint(
-        painter: _RingPainter(percent: percent.clamp(0, 100) / 100),
+        painter: _RingPainter(percent: percent.clamp(0, 100) / 100, track: AppColors.surface3),
         child: Center(
           child: Container(
             width: size * 0.80,
             height: size * 0.80,
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: AppColors.ink900, shape: BoxShape.circle),
+            decoration: BoxDecoration(color: AppColors.bg, shape: BoxShape.circle),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -49,7 +49,7 @@ class ProgressRing extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     centerSubLabel!,
-                    style: AppTypography.microLabelTracked105.copyWith(color: AppColors.onDarkFaint),
+                    style: AppTypography.captionStrong.copyWith(color: AppColors.textMuted),
                   ),
                 ],
               ],
@@ -62,8 +62,9 @@ class ProgressRing extends StatelessWidget {
 }
 
 class _RingPainter extends CustomPainter {
-  _RingPainter({required this.percent});
+  _RingPainter({required this.percent, required this.track});
   final double percent;
+  final Color track;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -72,7 +73,7 @@ class _RingPainter extends CustomPainter {
     final strokeWidth = 10.0;
 
     final trackPaint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.08)
+      ..color = track
       ..style = PaintingStyle.stroke
       ..strokeWidth = strokeWidth;
     canvas.drawCircle(center, radius, trackPaint);
@@ -88,5 +89,5 @@ class _RingPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _RingPainter oldDelegate) => oldDelegate.percent != percent;
+  bool shouldRepaint(covariant _RingPainter oldDelegate) => oldDelegate.percent != percent || oldDelegate.track != track;
 }

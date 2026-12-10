@@ -65,27 +65,27 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final isLoading = authState.isLoading || loadingPeriods;
 
     return Scaffold(
-      backgroundColor: AppColors.ink900,
+      backgroundColor: AppColors.bg,
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.gutter, vertical: 32),
+          padding: const EdgeInsets.fromLTRB(AppSpacing.gutter, 56, AppSpacing.gutter, 32),
           child: Form(
             key: _formKey,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Welcome back', style: AppTypography.bigHeadline26.copyWith(color: AppColors.onDark)),
-                const SizedBox(height: 8),
+                Text('Welcome back', style: AppTypography.display.copyWith(color: AppColors.text)),
+                const SizedBox(height: 10),
                 Text(
                   'Sign in to see your spending, explained.',
-                  style: AppTypography.footnote15.copyWith(color: AppColors.onDarkMuted),
+                  style: AppTypography.body.copyWith(color: AppColors.textMuted),
                 ),
-                const SizedBox(height: 32),
-                const _FieldLabel('EMAIL'),
+                const SizedBox(height: 36),
+                const _FieldLabel('Email'),
                 const SizedBox(height: 8),
                 TextFormField(
                   controller: _emailController,
-                  style: AppTypography.body14.copyWith(color: AppColors.onDark),
+                  style: AppTypography.body.copyWith(color: AppColors.text),
                   keyboardType: TextInputType.emailAddress,
                   autofillHints: const [AutofillHints.email],
                   decoration: _fieldDecoration('you@example.com'),
@@ -96,17 +96,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   },
                 ),
                 const SizedBox(height: 18),
-                const _FieldLabel('PASSWORD'),
+                const _FieldLabel('Password'),
                 const SizedBox(height: 8),
                 TextFormField(
                   controller: _passwordController,
-                  style: AppTypography.body14.copyWith(color: AppColors.onDark),
+                  style: AppTypography.body.copyWith(color: AppColors.text),
                   obscureText: _obscure,
                   autofillHints: const [AutofillHints.password],
                   decoration: _fieldDecoration('••••••••').copyWith(
                     suffixIcon: IconButton(
                       tooltip: _obscure ? 'Show password' : 'Hide password',
-                      icon: Icon(_obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined, color: AppColors.onDarkFaint),
+                      icon: Icon(_obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined, color: AppColors.textFaint),
                       onPressed: () => setState(() => _obscure = !_obscure),
                     ),
                   ),
@@ -120,18 +120,25 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   alignment: Alignment.centerRight,
                   child: TextButton(
                     onPressed: () => context.push('/reset-password', extra: _emailController.text.trim()),
-                    child: Text('Forgot password?', style: AppTypography.footnote12.copyWith(color: AppColors.accentDim)),
+                    style: TextButton.styleFrom(minimumSize: const Size(44, 44)),
+                    child: Text('Forgot password?', style: AppTypography.buttonSmall.copyWith(color: AppColors.accentDim)),
                   ),
                 ),
                 const SizedBox(height: 12),
                 PrimaryPillButton(label: 'Sign in', onPressed: _submit, loading: isLoading),
-                const SizedBox(height: 18),
+                const SizedBox(height: 20),
                 Center(
                   child: TextButton(
                     onPressed: () => context.push('/register'),
-                    child: Text(
-                      "Don't have an account? Create one",
-                      style: AppTypography.footnote12.copyWith(color: AppColors.accentDim),
+                    style: TextButton.styleFrom(minimumSize: const Size(44, 48)),
+                    child: Text.rich(
+                      TextSpan(
+                        style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted),
+                        children: [
+                          const TextSpan(text: 'New to Miravelt?  '),
+                          TextSpan(text: 'Create an account', style: AppTypography.buttonSmall.copyWith(color: AppColors.accentDim)),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -151,14 +158,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   InputDecoration _fieldDecoration(String hint) {
     return InputDecoration(
       hintText: hint,
-      hintStyle: AppTypography.body14.copyWith(color: AppColors.onDarkFaint),
-      filled: true,
-      fillColor: AppColors.ink850,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: AppColors.hairlineDark)),
-      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: AppColors.hairlineDark)),
-      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: AppColors.accent)),
-      errorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: AppColors.rose)),
+      // Fill, borders and padding come from AppTheme's inputDecorationTheme.
     );
   }
 }
@@ -169,7 +169,7 @@ class _FieldLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Text(text, style: AppTypography.microLabel11.copyWith(color: AppColors.onDarkFaint));
+    return Text(text, style: AppTypography.captionStrong.copyWith(color: AppColors.textMuted));
   }
 }
 
@@ -191,7 +191,7 @@ class _BuildStamp extends StatelessWidget {
       builder: (context, snapshot) {
         final info = snapshot.data;
         final label = info == null ? 'Version' : 'Version ${info.version} (${info.buildNumber})';
-        return Text(label, style: AppTypography.footnote12.copyWith(color: AppColors.onDarkFaint));
+        return Text(label, style: AppTypography.caption.copyWith(color: AppColors.textFaint));
       },
     );
   }

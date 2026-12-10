@@ -13,6 +13,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../shared/widgets/user_avatar.dart';
 import '../../../shared/widgets/screen_back_header.dart';
+import '../../../shared/widgets/app_buttons.dart';
 import '../../../shared/widgets/stat_tile.dart';
 import '../../../shared/widgets/toggle_row.dart';
 import '../../auth/domain/user.dart';
@@ -40,16 +41,16 @@ class ProfileScreen extends ConsumerWidget {
     final totalTxns = completed.fold<int>(0, (sum, p) => sum + p.transactionCount);
 
     return Scaffold(
-      backgroundColor: AppColors.ink900,
+      backgroundColor: AppColors.bg,
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(AppSpacing.gutter, 6, AppSpacing.gutter, 28),
+          padding: const EdgeInsets.fromLTRB(AppSpacing.gutter, 12, AppSpacing.gutter, 36),
           children: [
-            ScreenBackHeader(title: 'You', titleStyle: AppTypography.screenTitle24),
-            const SizedBox(height: 18),
+            ScreenBackHeader(title: 'You', titleStyle: AppTypography.title),
+            const SizedBox(height: 20),
             Row(
               children: [
-                UserAvatar(seed: user?.id, initials: initials, size: 54, gradient: LinearGradient(colors: [AppColors.accent, AppColors.accentDim]), foregroundColor: AppColors.accentInk),
+                UserAvatar(seed: user?.id, initials: initials, size: 60, gradient: LinearGradient(colors: [AppColors.accent, AppColors.accentDim]), foregroundColor: AppColors.accentInk),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(
@@ -59,64 +60,65 @@ class ProfileScreen extends ConsumerWidget {
                       // With no name set, the email is the title - don't
                       // repeat it underneath as well.
                       if (user?.fullName?.trim().isNotEmpty == true) ...[
-                        Text(user!.fullName!, style: AppTypography.rowLabel14.copyWith(fontSize: 16, color: AppColors.onDark)),
-                        const SizedBox(height: 3),
-                        Text(user.email, style: AppTypography.meta12.copyWith(color: AppColors.onDarkFaint)),
+                        Text(user!.fullName!, style: AppTypography.titleSmall.copyWith(color: AppColors.text)),
+                        const SizedBox(height: 2),
+                        Text(user.email, style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted)),
                       ] else
-                        Text(user?.email ?? '', style: AppTypography.rowLabel14.copyWith(fontSize: 16, color: AppColors.onDark)),
+                        Text(user?.email ?? '', style: AppTypography.label.copyWith(color: AppColors.text)),
                     ],
                   ),
                 ),
-                OutlinedButton(
+                IconButton(
+                  tooltip: 'Edit name',
                   onPressed: () => _editName(context, ref, user?.fullName),
-                  style: OutlinedButton.styleFrom(side: BorderSide(color: AppColors.hairlineDark), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(100)), padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8)),
-                  child: Text('Edit', style: AppTypography.buttonLabel12.copyWith(color: AppColors.onDark)),
+                  style: IconButton.styleFrom(backgroundColor: AppColors.surface2, fixedSize: const Size(44, 44)),
+                  icon: Icon(Icons.edit_outlined, size: 20, color: AppColors.text),
                 ),
               ],
             ),
-            const SizedBox(height: 20),
-            // IntrinsicHeight + stretch: "TXNS ANALYSED" wraps on phone widths,
-            // and the three tiles should still line up as one row.
+            const SizedBox(height: 24),
+            // IntrinsicHeight + stretch: a label that wraps on a narrow phone
+            // still leaves the three tiles one even row.
             IntrinsicHeight(
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(child: StatTile(label: 'PERIODS', value: '${periods.length}')),
+                  Expanded(child: StatTile(label: 'Periods', value: '${periods.length}')),
                   const SizedBox(width: 10),
-                  Expanded(child: StatTile(label: 'TXNS ANALYSED', value: '$totalTxns')),
+                  Expanded(child: StatTile(label: 'Transactions', value: '$totalTxns')),
                   const SizedBox(width: 10),
-                  Expanded(child: StatTile(label: 'COMPLETED', value: '${completed.length}')),
+                  Expanded(child: StatTile(label: 'Completed', value: '${completed.length}')),
                 ],
               ),
             ),
-            const SizedBox(height: 26),
-            const _SectionLabel('DATA'),
+            const SizedBox(height: AppSpacing.section),
+            const _SectionLabel('Data'),
             const SizedBox(height: 10),
             _Card(
               children: [
-                _NavRow(title: 'Manage periods', trailing: '${periods.length} ›', onTap: () => context.push('/profile/periods')),
-                Divider(height: 1, color: AppColors.hairlineDark),
-                _NavRow(title: 'Spending patterns', trailing: '›', onTap: () => context.push('/profile/analytics')),
-                Divider(height: 1, color: AppColors.hairlineDark),
+                _NavRow(icon: Icons.calendar_month_outlined, title: 'Manage periods', trailing: '${periods.length}', onTap: () => context.push('/profile/periods')),
+                Divider(height: 1, color: AppColors.hairline),
+                _NavRow(icon: Icons.insights_rounded, title: 'Spending patterns', onTap: () => context.push('/profile/analytics')),
+                Divider(height: 1, color: AppColors.hairline),
                 Consumer(builder: (context, ref, _) {
                   final keep = ref.watch(keepOriginalPdfsProvider);
                   return ToggleRow(title: 'Keep original PDFs', value: keep, onChanged: (v) => ref.read(keepOriginalPdfsProvider.notifier).set(v));
                 }),
-                Divider(height: 1, color: AppColors.hairlineDark),
-                _NavRow(title: 'Export my data', trailing: '›', onTap: () => _exportData(context, ref)),
+                Divider(height: 1, color: AppColors.hairline),
+                _NavRow(icon: Icons.ios_share_rounded, title: 'Export my data', onTap: () => _exportData(context, ref)),
               ],
             ),
             const SizedBox(height: 22),
-            const _SectionLabel('APPEARANCE & ALERTS'),
+            const _SectionLabel('Appearance & alerts'),
             const SizedBox(height: 10),
             _Card(
               children: [
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text('Theme', style: AppTypography.rowLabel14.copyWith(color: AppColors.onDark)),
+                      Text('Theme', style: AppTypography.label.copyWith(color: AppColors.text)),
                       MiraveltSegmentedControl<ThemeMode>(
                         value: themeMode,
                         options: const [(ThemeMode.light, 'Light'), (ThemeMode.dark, 'Dark'), (ThemeMode.system, 'Auto')],
@@ -125,7 +127,7 @@ class ProfileScreen extends ConsumerWidget {
                     ],
                   ),
                 ),
-                Divider(height: 1, color: AppColors.hairlineDark),
+                Divider(height: 1, color: AppColors.hairline),
                 Consumer(builder: (context, ref, _) {
                   final value = ref.watch(notifyAnalysisFinishedProvider);
                   return ToggleRow(
@@ -135,12 +137,12 @@ class ProfileScreen extends ConsumerWidget {
                     onChanged: (v) => _setNotificationPreference(ref.read(notifyAnalysisFinishedProvider.notifier), v),
                   );
                 }),
-                Divider(height: 1, color: AppColors.hairlineDark),
+                Divider(height: 1, color: AppColors.hairline),
                 Consumer(builder: (context, ref, _) {
                   final value = ref.watch(notifyUnusualSpendProvider);
                   return ToggleRow(
                     title: 'Unusual spend',
-                    subtitle: 'Only WATCH-level signals',
+                    subtitle: 'Only signals marked Watch',
                     value: value,
                     onChanged: (v) => _setNotificationPreference(ref.read(notifyUnusualSpendProvider.notifier), v),
                   );
@@ -148,7 +150,7 @@ class ProfileScreen extends ConsumerWidget {
               ],
             ),
             const SizedBox(height: 22),
-            const _SectionLabel('DEVELOPER'),
+            const _SectionLabel('Developer'),
             const SizedBox(height: 10),
             _Card(
               children: [
@@ -156,17 +158,15 @@ class ProfileScreen extends ConsumerWidget {
                 // whichever one you find first, the other stays in sync.
                 DeveloperUnlockGesture(
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 15),
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
                     child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('Developer settings', style: AppTypography.rowLabel14.copyWith(color: AppColors.onDark)),
+                        Icon(Icons.code_rounded, size: 22, color: AppColors.textMuted),
+                        const SizedBox(width: 14),
+                        Expanded(child: Text('Developer settings', style: AppTypography.label.copyWith(color: AppColors.text))),
                         Consumer(builder: (context, ref, _) {
                           final unlocked = ref.watch(developerModeUnlockedProvider);
-                          return Text(
-                            unlocked ? '›' : '',
-                            style: AppTypography.meta12.copyWith(color: AppColors.onDarkFaint),
-                          );
+                          return unlocked ? Icon(Icons.chevron_right_rounded, size: 22, color: AppColors.textFaint) : const SizedBox.shrink();
                         }),
                       ],
                     ),
@@ -175,29 +175,30 @@ class ProfileScreen extends ConsumerWidget {
               ],
             ),
             const SizedBox(height: 22),
-            const _SectionLabel('LEGAL'),
+            const _SectionLabel('Legal'),
             const SizedBox(height: 10),
             _Card(
               children: [
-                _NavRow(title: 'Privacy Policy', trailing: '›', onTap: () => context.push('/profile/privacy')),
-                Divider(height: 1, color: AppColors.hairlineDark),
-                _NavRow(title: 'Terms of Service', trailing: '›', onTap: () => context.push('/profile/terms')),
+                _NavRow(icon: Icons.privacy_tip_outlined, title: 'Privacy Policy', onTap: () => context.push('/profile/privacy')),
+                Divider(height: 1, color: AppColors.hairline),
+                _NavRow(icon: Icons.description_outlined, title: 'Terms of Service', onTap: () => context.push('/profile/terms')),
               ],
             ),
-            const SizedBox(height: 26),
-            OutlinedButton(
+            const SizedBox(height: AppSpacing.section),
+            SecondaryPillButton(
+              label: 'Sign out',
+              foreground: AppColors.text,
+              borderColor: AppColors.surface3,
               onPressed: () async {
                 await ref.read(authControllerProvider.notifier).logout();
                 if (context.mounted) context.go('/login');
               },
-              style: OutlinedButton.styleFrom(side: BorderSide(color: AppColors.hairlineDark), padding: const EdgeInsets.symmetric(vertical: 13), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(100))),
-              child: Text('Sign out', style: AppTypography.buttonLabel14.copyWith(color: AppColors.onDark)),
             ),
             const SizedBox(height: 14),
             Center(
               child: TextButton(
                 onPressed: () => _confirmDeleteAccount(context, ref),
-                child: Text('Delete account and all data', style: AppTypography.footnote12.copyWith(color: AppColors.rose)),
+                child: Text('Delete account and all data', style: AppTypography.buttonSmall.copyWith(color: AppColors.rose)),
               ),
             ),
           ],
@@ -218,11 +219,11 @@ class ProfileScreen extends ConsumerWidget {
     final result = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: AppColors.ink850,
-        title: Text('Edit name', style: AppTypography.rowLabel14.copyWith(color: AppColors.onDark)),
-        content: TextField(controller: controller, style: TextStyle(color: AppColors.onDark), decoration: const InputDecoration(hintText: 'Your name')),
+        backgroundColor: AppColors.surface,
+        title: Text('Edit name', style: AppTypography.label.copyWith(color: AppColors.text)),
+        content: TextField(controller: controller, style: TextStyle(color: AppColors.text), decoration: const InputDecoration(hintText: 'Your name')),
         actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(), child: Text('Cancel', style: TextStyle(color: AppColors.onDarkMuted))),
+          TextButton(onPressed: () => Navigator.of(context).pop(), child: Text('Cancel', style: TextStyle(color: AppColors.textMuted))),
           TextButton(onPressed: () => Navigator.of(context).pop(controller.text.trim()), child: Text('Save', style: TextStyle(color: AppColors.accent))),
         ],
       ),
@@ -232,7 +233,7 @@ class ProfileScreen extends ConsumerWidget {
     try {
       await ref.read(authRepositoryProvider).updateProfile(fullName: result.isEmpty ? null : result);
       ref.invalidate(authControllerProvider);
-      messenger.showSnackBar(SnackBar(content: const Text('Name updated'), backgroundColor: AppColors.ink700));
+      messenger.showSnackBar(SnackBar(content: const Text('Name updated'), backgroundColor: AppColors.surface3));
     } on ApiException catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(e.message), backgroundColor: AppColors.rose));
     }
@@ -242,7 +243,7 @@ class ProfileScreen extends ConsumerWidget {
     final period = ref.read(currentPeriodProvider);
     final messenger = ScaffoldMessenger.of(context);
     if (period == null) {
-      messenger.showSnackBar(SnackBar(content: const Text('Add a statement first to export its transactions.'), backgroundColor: AppColors.ink700));
+      messenger.showSnackBar(SnackBar(content: const Text('Add a statement first to export its transactions.'), backgroundColor: AppColors.surface3));
       return;
     }
     showDialog<void>(
@@ -281,14 +282,14 @@ class ProfileScreen extends ConsumerWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: AppColors.ink850,
-        title: Text('Delete account?', style: AppTypography.rowLabel14.copyWith(color: AppColors.onDark)),
+        backgroundColor: AppColors.surface,
+        title: Text('Delete account?', style: AppTypography.label.copyWith(color: AppColors.text)),
         content: Text(
           "This signs you out and clears this device's local session. Full account and data deletion isn't available from the app yet - contact support to permanently delete your account.",
-          style: AppTypography.footnote12.copyWith(color: AppColors.onDarkMuted),
+          style: AppTypography.caption.copyWith(color: AppColors.textMuted),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text('Cancel', style: TextStyle(color: AppColors.onDarkMuted))),
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text('Cancel', style: TextStyle(color: AppColors.textMuted))),
           TextButton(onPressed: () => Navigator.of(context).pop(true), child: Text('Sign out', style: TextStyle(color: AppColors.rose))),
         ],
       ),
@@ -304,7 +305,10 @@ class _SectionLabel extends StatelessWidget {
   final String text;
 
   @override
-  Widget build(BuildContext context) => Text(text, style: AppTypography.microLabelTracked105.copyWith(color: AppColors.onDarkFaint));
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(left: 4),
+        child: Semantics(header: true, child: Text(text, style: AppTypography.captionStrong.copyWith(color: AppColors.textMuted))),
+      );
 }
 
 class _Card extends StatelessWidget {
@@ -314,16 +318,18 @@ class _Card extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: BoxDecoration(color: AppColors.ink850, border: Border.all(color: AppColors.hairlineDark), borderRadius: BorderRadius.circular(AppRadius.field + 4)),
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(color: AppColors.surface, border: Border.all(color: AppColors.hairline), borderRadius: BorderRadius.circular(AppRadius.card)),
       child: Column(children: children),
     );
   }
 }
 
 class _NavRow extends StatelessWidget {
-  const _NavRow({required this.title, required this.trailing, required this.onTap});
+  const _NavRow({required this.icon, required this.title, this.trailing, required this.onTap});
+  final IconData icon;
   final String title;
-  final String trailing;
+  final String? trailing;
   final VoidCallback onTap;
 
   @override
@@ -331,12 +337,15 @@ class _NavRow extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 15),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
         child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(title, style: AppTypography.rowLabel14.copyWith(color: AppColors.onDark)),
-            Text(trailing, style: AppTypography.meta12.copyWith(color: AppColors.onDarkFaint)),
+            Icon(icon, size: 22, color: AppColors.textMuted),
+            const SizedBox(width: 14),
+            Expanded(child: Text(title, style: AppTypography.label.copyWith(color: AppColors.text))),
+            if (trailing != null) Text(trailing!, style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted)),
+            const SizedBox(width: 4),
+            Icon(Icons.chevron_right_rounded, size: 22, color: AppColors.textFaint),
           ],
         ),
       ),

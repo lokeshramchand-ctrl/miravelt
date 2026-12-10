@@ -16,14 +16,14 @@ class SplashScreen extends ConsumerWidget {
     ref.watch(authControllerProvider);
 
     return Scaffold(
-      backgroundColor: AppColors.ink900,
+      backgroundColor: AppColors.bg,
       body: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             // Wordmark only - the app's logo mark is deliberately not shown
             // inside the app (it lives on the launcher icon alone).
-            Text('Miravelt', style: AppTypography.wordmark14.copyWith(color: AppColors.onDark)),
+            Text('Miravelt', style: AppTypography.wordmark.copyWith(color: AppColors.text)),
             const SizedBox(height: 28),
             SizedBox(
               width: 22,

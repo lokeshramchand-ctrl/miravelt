@@ -38,7 +38,7 @@ class _SweepProgressBarState extends State<SweepProgressBar> with SingleTickerPr
       borderRadius: BorderRadius.circular(widget.height / 2),
       child: Container(
         height: widget.height,
-        color: widget.trackColor ?? AppColors.ink700,
+        color: widget.trackColor ?? AppColors.surface3,
         child: Stack(
           children: [
             FractionallySizedBox(

@@ -4,7 +4,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_typography.dart';
 
-/// Full/auto-width filled pill CTA - accent bg, accent-ink text.
+/// Full/auto-width primary button - accent fill, accent-ink text, 54px tall.
 class PrimaryPillButton extends StatelessWidget {
   const PrimaryPillButton({
     super.key,
@@ -26,24 +26,34 @@ class PrimaryPillButton extends StatelessWidget {
       style: ElevatedButton.styleFrom(
         backgroundColor: AppColors.accent,
         foregroundColor: AppColors.accentInk,
-        disabledBackgroundColor: AppColors.accent.withValues(alpha: 0.6),
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.pill)),
+        disabledBackgroundColor: AppColors.accent.withValues(alpha: 0.55),
+        minimumSize: const Size(64, 54),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.button)),
         elevation: 0,
-      ),
+      ).copyWith(overlayColor: _pressOverlay(AppColors.accentInk)),
       child: loading
           ? SizedBox(
               width: 18,
               height: 18,
               child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.accentInk),
             )
-          : Text(label, style: AppTypography.buttonLabel15.copyWith(color: AppColors.accentInk)),
+          : Text(label, style: AppTypography.button.copyWith(color: AppColors.accentInk)),
     );
     return expand ? SizedBox(width: double.infinity, child: button) : button;
   }
 }
 
-/// Outline pill - hairline border, transparent bg.
+/// Ink splashes are off app-wide, so pressed and keyboard-focused states
+/// are drawn as a flat overlay instead.
+WidgetStateProperty<Color?> _pressOverlay(Color ink) => WidgetStateProperty.resolveWith((states) {
+      if (states.contains(WidgetState.pressed)) return ink.withValues(alpha: 0.14);
+      if (states.contains(WidgetState.focused)) return ink.withValues(alpha: 0.12);
+      if (states.contains(WidgetState.hovered)) return ink.withValues(alpha: 0.06);
+      return null;
+    });
+
+/// Outlined secondary button, 52px tall.
 class SecondaryPillButton extends StatelessWidget {
   const SecondaryPillButton({
     super.key,
@@ -67,10 +77,11 @@ class SecondaryPillButton extends StatelessWidget {
       style: OutlinedButton.styleFrom(
         foregroundColor: foreground,
         side: BorderSide(color: borderColor, width: 1.5),
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.pill)),
-      ),
-      child: Text(label, style: AppTypography.buttonLabel14.copyWith(color: foreground)),
+        minimumSize: const Size(64, 52),
+        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.button)),
+      ).copyWith(overlayColor: _pressOverlay(foreground)),
+      child: Text(label, style: AppTypography.button.copyWith(color: foreground)),
     );
     return expand ? SizedBox(width: double.infinity, child: button) : button;
   }
@@ -86,11 +97,19 @@ class TextActionLink extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 44px tall hit area around a small text label.
     return InkWell(
       onTap: onPressed,
-      child: Text(
-        label,
-        style: AppTypography.buttonLabel12.copyWith(color: color ?? AppColors.accentDim),
+      borderRadius: BorderRadius.circular(AppRadius.chip),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2),
+          child: Align(
+            widthFactor: 1,
+            child: Text(label, style: AppTypography.buttonSmall.copyWith(color: color ?? AppColors.accentDim)),
+          ),
+        ),
       ),
     );
   }
