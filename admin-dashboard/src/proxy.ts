@@ -43,7 +43,13 @@ export default async function proxy(request: NextRequest) {
   // request (response.cookies) - see the proxy.js "Using Cookies" example.
   request.cookies.set(SESSION_COOKIE_NAME, sealed);
   const response = NextResponse.next({ request });
-  response.cookies.set(SESSION_COOKIE_NAME, sealed, { httpOnly: true, sameSite: "lax", path: "/" });
+  // Same flags as getSessionOptions() - this re-set must not drop `secure`.
+  response.cookies.set(SESSION_COOKIE_NAME, sealed, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+  });
   return response;
 }
 

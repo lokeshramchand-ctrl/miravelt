@@ -75,6 +75,22 @@ class Settings(BaseSettings):
     MIN_PASSWORD_LENGTH: int = 8
     RATE_LIMIT_LOGIN_ATTEMPTS: str = "5/minute"
     RATE_LIMIT_API_CALLS: str = "100/minute"
+    # Failed logins allowed per *email address* (not per IP - an attacker
+    # rotating IPs still hits this), shared across replicas via REDIS_URI.
+    # See routers/auth.py::login.
+    LOGIN_FAILURE_LIMIT: str = "5/15minutes"
+    # One-time codes emailed for verification / password reset
+    # (repositories/auth_code_repository.py).
+    EMAIL_VERIFICATION_CODE_EXPIRE_MINUTES: int = 60
+    PASSWORD_RESET_CODE_EXPIRE_MINUTES: int = 15
+    # Outgoing email (core/email.py). Unset SMTP_HOST means no email is sent:
+    # in development the message is logged instead, elsewhere it's an error -
+    # new accounts can't verify and passwords can't be reset without it.
+    SMTP_HOST: str | None = None
+    SMTP_PORT: int = 587  # STARTTLS; 465 switches to implicit TLS
+    SMTP_USERNAME: str | None = None
+    SMTP_PASSWORD: str | None = None
+    SMTP_FROM: str = "Miravelt <no-reply@localhost>"
     ENABLE_REQUEST_VALIDATION: bool = True
     ENABLE_AUDIT_LOGGING: bool = True
     # Device attestation (Tier 2 security)

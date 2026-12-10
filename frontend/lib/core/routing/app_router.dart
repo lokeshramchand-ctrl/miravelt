@@ -5,6 +5,7 @@ import '../../features/activity/presentation/activity_screen.dart';
 import '../../features/analytics/presentation/spending_patterns_screen.dart';
 import '../../features/auth/presentation/auth_controller.dart';
 import '../../features/auth/presentation/auth_state.dart';
+import '../../features/auth/presentation/email_code_screens.dart';
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/register_screen.dart';
 import '../../features/auth/presentation/splash_screen.dart';
@@ -42,7 +43,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     redirect: (context, state) {
       final loc = state.matchedLocation;
       final onSplash = loc == '/splash';
-      final onAuthPages = loc == '/login' || loc == '/register';
+      final onAuthPages = const {'/login', '/register', '/verify-email', '/reset-password'}.contains(loc);
 
       final authAsync = ref.read(authControllerProvider);
       if (authAsync.isLoading && !authAsync.hasValue) {
@@ -89,6 +90,17 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/splash', builder: (context, state) => const SplashScreen()),
       GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
       GoRoute(path: '/register', builder: (context, state) => const RegisterScreen()),
+      GoRoute(
+        path: '/verify-email',
+        builder: (context, state) {
+          final args = state.extra as ({String email, String? password});
+          return VerifyEmailScreen(email: args.email, password: args.password);
+        },
+      ),
+      GoRoute(
+        path: '/reset-password',
+        builder: (context, state) => ResetPasswordScreen(initialEmail: state.extra as String?),
+      ),
       GoRoute(path: '/onboarding', builder: (context, state) => const OnboardingScreen()),
       GoRoute(
         path: '/upload/analysing/:jobId',

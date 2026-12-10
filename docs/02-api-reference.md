@@ -14,6 +14,10 @@ All endpoints are served by the single FastAPI app defined in `app.py`. Base pat
 | POST | `/auth/login` | `routers/auth.py` | API key | 10/min | Exchange email + password for an access/refresh token pair |
 | POST | `/auth/refresh` | `routers/auth.py` | API key | 20/min | Rotate a refresh token for a new access/refresh pair |
 | POST | `/auth/logout` | `routers/auth.py` | API key | 20/min | Revoke a refresh token |
+| POST | `/auth/verify-email` | `routers/auth.py` | API key | 10/min | Redeem the emailed verification code |
+| POST | `/auth/resend-verification` | `routers/auth.py` | API key | 5/min | Email a fresh verification code |
+| POST | `/auth/forgot-password` | `routers/auth.py` | API key | 5/min | Email a password-reset code |
+| POST | `/auth/reset-password` | `routers/auth.py` | API key | 10/min | Set a new password with a reset code; ends every session |
 | GET | `/users/me` | `routers/users.py` | Both | global | Fetch the calling user's own profile |
 | PATCH | `/users/me` | `routers/users.py` | Both | global | Update editable profile fields (`full_name` only) |
 | POST | `/statements/upload` | `routers/statements.py` | Both | 10/min | Upload a Google Pay statement PDF; returns `202` + `{statement_id, job_id}` |
@@ -72,13 +76,13 @@ Full design detail — token lifecycle, rotation, password hashing — in [22 ·
 
 ### `POST /auth/register`
 **Request** (`RegisterRequest`): `{ "email": "user@example.com", "password": "at-least-8-chars" }` — `email` is lowercased before storage/lookup, `password` must be 8–128 characters.
-**Response** `201` (`UserPublic`): `{ "id": "...", "email": "user@example.com", "is_active": true, "created_at": "2026-01-01T00:00:00Z" }` — never includes the password hash.
+**Response** `201` (`UserPublic`): `{ "id": "...", "email": "user@example.com", "is_active": true, "email_verified": false, "created_at": "2026-01-01T00:00:00Z" }` — never includes the password hash. A verification code is emailed; login is refused until it's redeemed.
 **Errors**: `409` if the email is already registered.
 
 ### `POST /auth/login`
 **Request** (`LoginRequest`): `{ "email": "...", "password": "..." }`.
 **Response** `200` (`TokenResponse`): `{ "access_token": "...", "refresh_token": "...", "token_type": "bearer", "expires_in": 900 }`.
-**Errors**: `401` for any invalid email/password combination — deliberately the same message whether the email doesn't exist or the password is wrong. `403` if the account has been disabled.
+**Errors**: `401` for any invalid email/password combination — deliberately the same message whether the email doesn't exist or the password is wrong. `403` with detail `Account is disabled` or `Email address is not verified` (a fresh code is emailed in the latter case). `429` after `LOGIN_FAILURE_LIMIT` failures for that email from any IP.
 
 ### `POST /auth/refresh`
 **Request** (`RefreshRequest`): `{ "refresh_token": "..." }`.
@@ -88,6 +92,15 @@ Full design detail — token lifecycle, rotation, password hashing — in [22 ·
 ### `POST /auth/logout`
 **Request** (`LogoutRequest`): `{ "refresh_token": "..." }`.
 **Response**: `204 No Content`. Idempotent — revoking an unknown or already-revoked token is a no-op, not an error. Works even if the caller's access token has already expired.
+
+### `POST /auth/verify-email`
+**Request**: `{ "email": "...", "code": "ABCD2345" }` (case-insensitive). **Response**: `204`. **Errors**: `400 Invalid or expired code` (also for an unknown email; 5 attempts per code).
+
+### `POST /auth/resend-verification`, `POST /auth/forgot-password`
+**Request**: `{ "email": "..." }`. **Response**: always `202`, whether or not the address has an account. At most one code per minute per account.
+
+### `POST /auth/reset-password`
+**Request**: `{ "email": "...", "code": "...", "new_password": "8-128 chars" }`. **Response**: `204`; all refresh tokens and all previously issued access tokens stop working. **Errors**: `400 Invalid or expired code`.
 
 ## 2.4 Users (`routers/users.py`, prefix `/users`)
 

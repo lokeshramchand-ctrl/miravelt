@@ -97,6 +97,8 @@ Backing collection: `behavior_patterns`. Written only by `behaviour/behavior_eng
 | `id` | `Optional[str]` (alias `_id`) | Mongo's own ObjectId, stringified — this is the value encoded as the JWT `sub` claim |
 | `email` | `EmailStr` | Lowercased before storage (see `RegisterRequest`/`LoginRequest`); unique index, see §3.2 |
 | `hashed_password` | `str` | Argon2id hash (`core/security.py::hash_password`) — never serialized in any API response |
+| `email_verified` | `bool` | `False` for new accounts until `POST /auth/verify-email`; absent on pre-verification accounts, which read as `True` |
+| `password_changed_at` | `datetime \| None` | Set by `POST /auth/reset-password`; access tokens issued before it are rejected |
 | `full_name` | `Optional[str]` | The only field editable via `PATCH /users/me` |
 | `is_active` | `bool` | default `True` |
 | `created_at`, `updated_at` | `datetime` | default now (UTC) |
@@ -193,6 +195,7 @@ Declared in `database/mongo.py::MongoDB.connect`:
 | `retraining_queue` | `feedback/retraining_queue.py` (via `feedback_service`) | `feedback/retraining_queue.py::check_retraining_status` |
 | `users` | `repositories/user_repository.py` | `repositories/user_repository.py`, `core/jwt_auth.py::get_current_user` |
 | `refresh_tokens` | `repositories/refresh_token_repository.py` | `repositories/refresh_token_repository.py` |
+| `auth_codes` | `repositories/auth_code_repository.py` | `repositories/auth_code_repository.py` |
 | `statements` | `repositories/statement_repository.py` | `repositories/statement_repository.py`, `routers/statements.py` |
 | `jobs` | `repositories/job_repository.py` | `repositories/job_repository.py`, `routers/jobs.py` |
 | `fs.statement_pdfs.files` / `.chunks` (GridFS) | `repositories/statement_repository.py::store_pdf` (`AsyncIOMotorGridFSBucket`, bucket name `statement_pdfs`) | `repositories/statement_repository.py::delete_pdf` |
@@ -202,6 +205,7 @@ Declared in `database/mongo.py::MongoDB.connect`:
 - `refresh_tokens.token_hash` — unique (looked up on every `/auth/refresh` call)
 - `refresh_tokens.user_id` — supports the mass-revocation query used on logout-all/reuse-detection
 - `refresh_tokens.expires_at` — TTL index (`expireAfterSeconds=0`), so MongoDB itself sweeps expired refresh token documents without a separate cleanup job
+- `auth_codes.(user_id, purpose)` — unique (one live verification/reset code per user and purpose); `auth_codes.expires_at` — TTL index
 - `transactions.(user_id, reference_number)` — unique, **partial** (`partialFilterExpression: {reference_number: {$exists: true}}` so it never constrains `POST /v1/categorize`'s writes, which have no `reference_number`) — the idempotent-re-upload guarantee described in [23 · Statement Ingestion Pipeline §23.7](./23-statements-pipeline.md#237-data-safety-and-idempotency)
 - `transactions.statement_id`, `statements.user_id`, `statements.(user_id, processing_status)`, `jobs.user_id`, `jobs.resource_id`
 

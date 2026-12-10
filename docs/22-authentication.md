@@ -19,7 +19,8 @@ The API-key dependency is attached via `dependencies=[...]` (its return value is
 |---|---|---|---|
 | `GET /health`, `/live`, `/ready`, `/metrics` | — | — | Infrastructure/orchestrator endpoints; unauthenticated by convention (unchanged) |
 | `POST /auth/register` | ✅ | — | Onboards a new user on behalf of the calling application; no JWT exists yet |
-| `POST /auth/login` | ✅ | — | Same — issues the first JWT for this user |
+| `POST /auth/login` | ✅ | — | Same — issues the first JWT for this user. Refused (`403 Email address is not verified`) until the account's email is verified |
+| `POST /auth/verify-email`, `/auth/resend-verification`, `/auth/forgot-password`, `/auth/reset-password` | ✅ | — | Emailed one-time-code flows (§22.4a); no session exists yet |
 | `POST /auth/refresh` | ✅ | — | Authenticates via the presented refresh token itself, not an access token |
 | `POST /auth/logout` | ✅ | — | Revokes a refresh token by value; deliberately works even if the access token already expired |
 | `GET /auth/me` | ✅ | ✅ | Returns the calling user's own profile |
@@ -37,11 +38,29 @@ The API-key dependency is attached via `dependencies=[...]` (its return value is
 
 **Refresh tokens** (`core/jwt_auth.py::generate_refresh_token`) are deliberately *not* JWTs — `secrets.token_urlsafe(48)` opaque random values, default lifetime 30 days (`JWT_REFRESH_TOKEN_EXPIRE_DAYS`). Only a SHA-256 hash is ever persisted (`repositories/refresh_token_repository.py`), so a database dump alone can't be replayed as a valid session. A self-contained JWT refresh token can't be individually revoked before its own expiry without a separate blocklist anyway — an opaque, server-stored token gets that for free from the storage model itself.
 
-**Rotation and reuse detection** (`routers/auth.py::refresh`): every `POST /auth/refresh` call revokes the presented token and issues a brand-new pair — a refresh token is single-use. If an already-revoked token is presented again (a strong signal it was stolen and both the legitimate client and an attacker are racing to use it), every other active session for that user is revoked too (`refresh_token_repo.revoke_all_for_user`), not just the replayed token.
+**Rotation and reuse detection** (`routers/auth.py::refresh`): every `POST /auth/refresh` call revokes the presented token and issues a brand-new pair — a refresh token is single-use. If an already-revoked token is presented again (a strong signal it was stolen and both the legitimate client and an attacker are racing to use it), every other active session for that user is revoked too (`refresh_token_repo.revoke_all_for_user`), not just the replayed token. The revoke is atomic (`refresh_token_repo.revoke` returns whether *this* call revoked it), so two concurrent refreshes with the same token can't both succeed; the loser gets `401` without the revoke-all, since it's a duplicate of a rotation that just happened rather than a replay.
+
+**Password reset ends access tokens too.** `User.password_changed_at` is set on reset, and `get_current_user` rejects any access token whose `iat` is before it (rounded up to the second, since `iat` has whole-second precision). Without this a stolen access token would outlive the reset by up to its 15-minute lifetime.
+
+**Admin scope is re-checked against the live role.** `require_scope` drops the token's `admin` claim if the user's current `role` is no longer `admin`, so a demotion takes effect on the next request, not at access-token expiry.
 
 ## 22.4 Password storage
 
-`core/security.py::hash_password` / `verify_password` use Argon2id (`argon2-cffi`, the library's default variant) with its built-in OWASP-aligned cost parameters — salting and constant-time verification are handled internally, not hand-rolled. `POST /auth/login` runs `verify_password` even when no user was found for the given email (against a throwaway hash), so response timing doesn't reveal whether an email is registered.
+`core/security.py::hash_password` / `verify_password` use Argon2id (`argon2-cffi`, the library's default variant) with its built-in OWASP-aligned cost parameters — salting and constant-time verification are handled internally, not hand-rolled. `POST /auth/login` runs `verify_password` even when no user was found for the given email (against a throwaway hash), so response timing doesn't reveal whether an email is registered. Argon2 is deliberately CPU-heavy, so hashing and verification run via `asyncio.to_thread` - on the event loop, a burst of login attempts would stall every other request.
+
+## 22.4a Email verification and password reset
+
+New accounts start with `email_verified: false` and get an emailed code; `POST /auth/login` returns `403 Email address is not verified` (after checking the password, so it reveals nothing) and emails a fresh code until `POST /auth/verify-email` succeeds. Accounts created before this existed have no `email_verified` field and read as verified. `scripts/create_admin.py` also marks the promoted account verified, so the first admin can be bootstrapped before SMTP is configured.
+
+`POST /auth/forgot-password` emails a reset code; `POST /auth/reset-password` takes `email`, `code`, `new_password`, sets the password, revokes every refresh token, and (via `password_changed_at`, §22.3) every outstanding access token.
+
+Codes (`repositories/auth_code_repository.py`, collection `auth_codes`):
+- 8 characters from a 32-symbol alphabet without look-alikes (~10^12 values), case-insensitive.
+- Expire after `EMAIL_VERIFICATION_CODE_EXPIRE_MINUTES` (60) / `PASSWORD_RESET_CODE_EXPIRE_MINUTES` (15); a TTL index removes them.
+- 5 attempts per code, counted atomically, then the code is dead. One live code per user and purpose; a new one can be issued at most once a minute, so resending can't refill the attempt budget quickly.
+- Single-use, and stored as an HMAC keyed with `JWT_SECRET_KEY`, so a database dump alone can't brute-force them offline.
+
+No enumeration: `forgot-password` and `resend-verification` always return `202`, and `verify-email`/`reset-password` give the same `400 Invalid or expired code` for an unknown address. Emails are sent by `core/email.py` (stdlib `smtplib`, STARTTLS or implicit TLS on port 465) as a `BackgroundTask` after the response, so timing doesn't reveal whether an account exists either. With `SMTP_HOST` unset, development logs the email instead; any other environment logs an error at startup and on each attempted send.
 
 ## 22.5 Configuration
 
@@ -51,10 +70,19 @@ The API-key dependency is attached via `dependencies=[...]` (its return value is
 | `JWT_ALGORITHM` | `HS256` | |
 | `JWT_ACCESS_TOKEN_EXPIRE_MINUTES` | `15` | |
 | `JWT_REFRESH_TOKEN_EXPIRE_DAYS` | `30` | |
+| `LOGIN_FAILURE_LIMIT` | `5/15minutes` | Failed logins per email address, any IP (§22.6) |
+| `EMAIL_VERIFICATION_CODE_EXPIRE_MINUTES` | `60` | |
+| `PASSWORD_RESET_CODE_EXPIRE_MINUTES` | `15` | |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM` | unset, `587`, unset, unset, `Miravelt <no-reply@localhost>` | Required outside development - without it new accounts can't verify and so can't sign in |
+| `FORWARDED_ALLOW_IPS` | `127.0.0.1` | Read by uvicorn, not `Settings`: which proxies may set `X-Forwarded-For` (§22.6) |
 
 ## 22.6 Rate limiting
 
-`POST /auth/register`: `5/minute`. `POST /auth/login`: `10/minute`. `POST /auth/refresh`, `POST /auth/logout`: `20/minute`. All per-IP via the same SlowAPI `limiter` (`core/rate_limiter.py`) every other rate-limited endpoint uses — deliberately tighter than the `100/minute` global default, since these are the endpoints a credential-stuffing or account-enumeration attempt would actually hit.
+`POST /auth/register`: `5/minute`. `POST /auth/login`: `10/minute`. `POST /auth/refresh`, `POST /auth/logout`: `20/minute`. All per-IP via the same SlowAPI `limiter` (`core/rate_limiter.py`) every other rate-limited endpoint uses — deliberately tighter than the `100/minute` global default, since these are the endpoints a credential-stuffing or account-enumeration attempt would actually hit. `verify-email`/`reset-password`: `10/minute`; `resend-verification`/`forgot-password`: `5/minute`.
+
+**Per-account lockout.** Per-IP limits don't stop a guessing run spread across many IPs, so `POST /auth/login` also counts failures per email address (`LOGIN_FAILURE_LIMIT`, default 5 per 15 minutes) in the same Redis-backed limiter storage. Once spent, login returns `429` even with the right password, until the window passes or the password is reset. Unknown emails are counted too, so the lockout reveals nothing about which accounts exist. The key is a SHA-256 of the email, so raw addresses never land in Redis.
+
+**Client IPs behind a proxy.** Per-IP limits key on `request.client.host`. Behind Traefik/Coolify that is Traefik's address unless uvicorn is told to trust it: set `FORWARDED_ALLOW_IPS` to the proxy's address (`docker-compose_production.yaml`). Otherwise every user shares one login budget. `core/request_context.py::get_client_ip` deliberately doesn't read `X-Forwarded-For` itself, since any client can forge it.
 
 ## 22.7 Data model
 

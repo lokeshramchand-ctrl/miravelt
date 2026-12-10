@@ -42,6 +42,12 @@ class User(CoreModel):
     full_name: str | None = None
     is_active: bool = True
     role: UserRole = UserRole.USER
+    # Defaults True only so accounts created before verification existed
+    # aren't locked out; user_repo.create_user writes False explicitly.
+    email_verified: bool = True
+    # Access tokens issued before this are rejected (core/jwt_auth.py), so a
+    # password reset ends every session immediately, not at token expiry.
+    password_changed_at: datetime | None = None
     devices: list[DeviceSession] = Field(default_factory=list, description="Tracked devices")
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
@@ -52,7 +58,8 @@ class User(CoreModel):
         # into a response just because someone forgot to also update this.
         return UserPublic(
             id=self.id, email=self.email, full_name=self.full_name,
-            is_active=self.is_active, created_at=self.created_at,
+            is_active=self.is_active, email_verified=self.email_verified,
+            created_at=self.created_at,
         )
 
 
@@ -64,6 +71,7 @@ class UserPublic(BaseModel):
     email: EmailStr
     full_name: str | None
     is_active: bool
+    email_verified: bool
     created_at: datetime
 
 
@@ -93,7 +101,6 @@ class LoginRequest(BaseModel):
     device_id: str | None = Field(default=None, description="Unique device identifier for device tracking")
     device_name: str | None = Field(default=None, description="User-friendly device name")
     user_agent: str | None = Field(default=None, description="Device user agent string")
-    ip_address: str | None = Field(default=None, description="Client IP address")
     attestation_token: str | None = Field(default=None, description="Play Integrity / App Attest token")
     attestation_type: str | None = Field(default=None, description="'play_integrity' or 'app_attest'")
     attestation_nonce: str | None = Field(default=None, description="Nonce used for attestation")
@@ -102,6 +109,26 @@ class LoginRequest(BaseModel):
     @classmethod
     def _normalize_email(cls, v: str) -> str:
         return v.lower()
+
+
+class EmailRequest(BaseModel):
+    """Body of resend-verification / forgot-password, and base of the
+    code-carrying requests below."""
+    email: EmailStr
+
+    @field_validator("email")
+    @classmethod
+    def _normalize_email(cls, v: str) -> str:
+        return v.lower()
+
+
+class VerifyEmailRequest(EmailRequest):
+    code: str = Field(..., min_length=1, max_length=32)
+
+
+class ResetPasswordRequest(EmailRequest):
+    code: str = Field(..., min_length=1, max_length=32)
+    new_password: str = Field(..., min_length=8, max_length=128)
 
 
 class TokenResponse(BaseModel):

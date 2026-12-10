@@ -36,14 +36,16 @@ class RefreshTokenRepository:
     async def get_by_hash(self, token_hash: str) -> dict[str, Any] | None:
         return await db.refresh_tokens.find_one({"token_hash": token_hash})
 
-    async def revoke(self, token_hash: str) -> None:
+    async def revoke(self, token_hash: str) -> bool:
         """Idempotent: revoking an already-revoked or unknown token hash is a
         silent no-op, so callers (e.g. logout) never need to branch on
-        whether the token existed."""
-        await db.refresh_tokens.update_one(
+        whether the token existed. Returns True only for the one call that
+        actually revoked it - refresh rotation relies on that being atomic."""
+        result = await db.refresh_tokens.update_one(
             {"token_hash": token_hash, "revoked_at": None},
             {"$set": {"revoked_at": datetime.now(UTC)}},
         )
+        return result.modified_count == 1
 
     async def revoke_all_for_user(self, user_id: str) -> None:
         """Used on refresh-token-reuse detection (see routers/auth.py) to

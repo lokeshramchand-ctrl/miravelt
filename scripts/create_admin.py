@@ -31,7 +31,9 @@ async def promote(email: str) -> None:
             print(f"{email} is already an admin.")
             return
 
-        await user_repo.update_user(user.id, {"role": UserRole.ADMIN.value})
+        # The operator running this vouches for the address, so an admin can
+        # be bootstrapped before outgoing email (SMTP_*) is configured.
+        await user_repo.update_user(user.id, {"role": UserRole.ADMIN.value, "email_verified": True})
         print(f"Promoted {email} to admin. They'll receive the admin JWT scope on their next login or token refresh.")
     finally:
         await db.disconnect()

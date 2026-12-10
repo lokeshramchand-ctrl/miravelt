@@ -49,13 +49,22 @@ Global default rate limit: **1000/day, 100/minute** per IP unless a handler over
 ## 1. Auth — `/auth` (API key only)
 
 ### `POST /auth/register` (5/min)
-Body: `{ email: string, password: string(8-128) }` → `201 UserPublic { id, email, full_name: string|null, is_active, created_at }`. Errors: `409` email taken, `422` validation.
+Body: `{ email: string, password: string(8-128) }` → `201 UserPublic { id, email, full_name: string|null, is_active, email_verified, created_at }`. Errors: `409` email taken, `422` validation. Doesn't sign in: a code is emailed and login is refused until `/auth/verify-email` succeeds.
 
 ### `POST /auth/login` (10/min)
-Body: `{ email: string, password: string(1-128) }` → `200 TokenResponse { access_token, refresh_token, token_type: "bearer", expires_in: int }`. Errors: `401` bad credentials, `403` account disabled.
+Body: `{ email: string, password: string(1-128) }` → `200 TokenResponse { access_token, refresh_token, token_type: "bearer", expires_in: int }`. Errors: `401` bad credentials, `403` detail `Account is disabled` or `Email address is not verified` (route to code entry; a fresh code was just emailed), `429` too many failures for this email.
 
 ### `POST /auth/refresh` (20/min)
 Body: `{ refresh_token: string(1-1024) }` → `200 TokenResponse`. Refresh tokens are single-use/rotating. Errors: `401` invalid/expired/**reused** token (reuse revokes ALL sessions server-side — force full re-login on this error, don't just retry).
+
+### `POST /auth/verify-email` (10/min)
+Body: `{ email, code: string(8, case-insensitive) }` → `204`. Errors: `400` invalid/expired code (5 tries per code).
+
+### `POST /auth/resend-verification`, `POST /auth/forgot-password` (5/min)
+Body: `{ email }` → always `202`. One code per minute per account.
+
+### `POST /auth/reset-password` (10/min)
+Body: `{ email, code, new_password: string(8-128) }` → `204`. Ends every session. Errors: `400` invalid/expired code.
 
 ### `POST /auth/logout` (20/min)
 API key only (works even with an expired access token). Body: `{ refresh_token: string(1-1024) }` → `204`. Idempotent, unknown token = silent no-op.

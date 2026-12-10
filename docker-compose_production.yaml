@@ -32,6 +32,19 @@ services:
       # points at externally managed infrastructure, not a compose-local
       # one, same as Mongo/Milvus/Ollama).
       - REDIS_URI=${REDIS_URI:?REDIS_URI must be set}
+      # Verification + password-reset emails (core/email.py). Without
+      # SMTP_HOST new accounts can't verify and so can't sign in.
+      - SMTP_HOST=${SMTP_HOST:-}
+      - SMTP_PORT=${SMTP_PORT:-587}
+      - SMTP_USERNAME=${SMTP_USERNAME:-}
+      - SMTP_PASSWORD=${SMTP_PASSWORD:-}
+      - SMTP_FROM=${SMTP_FROM:-Miravelt <no-reply@localhost>}
+      # Read by uvicorn itself: which proxies may set X-Forwarded-For. Set it
+      # to Traefik's address on the coolify network, or every request looks
+      # like it came from Traefik and per-IP login rate limits are shared by
+      # all users. Never "*" while port 9850 is reachable directly - anyone
+      # could then forge their IP.
+      - FORWARDED_ALLOW_IPS=${FORWARDED_ALLOW_IPS:-127.0.0.1}
     ports:
       - "9850:8000"
     restart: always

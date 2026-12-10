@@ -3,6 +3,7 @@ import io
 import logging
 import os
 import random
+import re
 import urllib.parse
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -57,6 +58,25 @@ def client():
     with TestClient(app) as c:
         yield c
     logger.info("TestClient teardown complete.")
+
+@pytest.fixture(autouse=True)
+def sent_emails(monkeypatch):
+    """Captures what routers/auth.py would email instead of needing an SMTP
+    server - everything up to the send itself (code issue, hashing, Mongo,
+    BackgroundTasks) still runs for real."""
+    sent = []
+
+    async def capture(to, subject, body):
+        sent.append({"to": to, "subject": subject, "body": body})
+
+    monkeypatch.setattr("routers.auth.send_email", capture)
+    return sent
+
+
+def _code_sent_to(sent_emails, email: str) -> str:
+    body = next(m["body"] for m in reversed(sent_emails) if m["to"] == email)
+    return re.search(r"is: ([A-Z2-9]{8})", body).group(1)
+
 
 @pytest.fixture(scope="module")
 def auth_user(client):
@@ -371,7 +391,7 @@ def test_observability_endpoints(client):
 # PHASE 16: JWT AUTHENTICATION
 # =====================================================================
 
-def test_auth_full_lifecycle(client):
+def test_auth_full_lifecycle(client, sent_emails):
     """End-to-end: register -> login -> authenticated /me -> refresh
     (rotation) -> reuse of the rotated-out token rejected -> logout ->
     the logged-out token rejected. Uses its own user (not the shared
@@ -390,9 +410,23 @@ def test_auth_full_lifecycle(client):
     assert "password" not in body
     logger.info("Registration succeeded and response contains no password material.")
 
+    assert body["email_verified"] is False
+
     duplicate_res = client.post("/auth/register", json={"email": email, "password": password}, headers=HEADERS)
     assert duplicate_res.status_code == 409
     logger.info("Duplicate registration correctly rejected with 409.")
+
+    unverified_res = client.post("/auth/login", json={"email": email, "password": password}, headers=HEADERS)
+    assert unverified_res.status_code == 403
+    assert unverified_res.json()["error"]["detail"] == "Email address is not verified"
+
+    wrong_code_res = client.post("/auth/verify-email", json={"email": email, "code": "AAAAAAAA"}, headers=HEADERS)
+    assert wrong_code_res.status_code == 400
+    verify_res = client.post(
+        "/auth/verify-email", json={"email": email, "code": _code_sent_to(sent_emails, email)}, headers=HEADERS
+    )
+    assert verify_res.status_code == 204
+    logger.info("Login blocked until the emailed verification code was redeemed.")
 
     login_res = client.post("/auth/login", json={"email": email, "password": password}, headers=HEADERS)
     assert login_res.status_code == 200
@@ -428,6 +462,84 @@ def test_auth_full_lifecycle(client):
     after_logout_res = client.post("/auth/refresh", json={"refresh_token": rotated["refresh_token"]}, headers=HEADERS)
     assert after_logout_res.status_code == 401
     logger.info("Logged-out refresh token correctly rejected on subsequent use.")
+
+def _register_verified(client, sent_emails, email: str, password: str) -> str:
+    res = client.post("/auth/register", json={"email": email, "password": password}, headers=HEADERS)
+    assert res.status_code == 201, res.text
+    verify = client.post(
+        "/auth/verify-email", json={"email": email, "code": _code_sent_to(sent_emails, email)}, headers=HEADERS
+    )
+    assert verify.status_code == 204
+    return res.json()["id"]
+
+
+def test_auth_password_reset_ends_every_session(client, sent_emails):
+    limiter.reset()
+    email = f"reset_{uuid.uuid4().hex[:10]}@example.com"
+    old_password, new_password = "OldPassword123!", "NewPassword456!"
+    _register_verified(client, sent_emails, email, old_password)
+    tokens = client.post("/auth/login", json={"email": email, "password": old_password}, headers=HEADERS).json()
+    old_access = {**HEADERS, "Authorization": f"Bearer {tokens['access_token']}"}
+
+    # Unknown address: same 202, nothing sent - no account enumeration.
+    before = len(sent_emails)
+    ghost = client.post("/auth/forgot-password", json={"email": f"ghost_{uuid.uuid4().hex}@example.com"}, headers=HEADERS)
+    assert ghost.status_code == 202 and len(sent_emails) == before
+
+    assert client.post("/auth/forgot-password", json={"email": email}, headers=HEADERS).status_code == 202
+    code = _code_sent_to(sent_emails, email)
+    bad = client.post(
+        "/auth/reset-password", json={"email": email, "code": "AAAAAAAA", "new_password": new_password}, headers=HEADERS
+    )
+    assert bad.status_code == 400
+    ok = client.post(
+        "/auth/reset-password", json={"email": email, "code": code.lower(), "new_password": new_password}, headers=HEADERS
+    )
+    assert ok.status_code == 204
+    replay = client.post(
+        "/auth/reset-password", json={"email": email, "code": code, "new_password": "Another789!"}, headers=HEADERS
+    )
+    assert replay.status_code == 400
+
+    # Every pre-reset session is dead: refresh token revoked, access token rejected.
+    assert client.post("/auth/refresh", json={"refresh_token": tokens["refresh_token"]}, headers=HEADERS).status_code == 401
+    assert client.get("/users/me", headers=old_access).status_code == 401
+    assert client.post("/auth/login", json={"email": email, "password": old_password}, headers=HEADERS).status_code == 401
+    assert client.post("/auth/login", json={"email": email, "password": new_password}, headers=HEADERS).status_code == 200
+    limiter.reset()
+
+
+def test_auth_verification_code_attempts_are_capped(client, sent_emails):
+    email = f"capped_{uuid.uuid4().hex[:10]}@example.com"
+    client.post("/auth/register", json={"email": email, "password": "StrongPassword123!"}, headers=HEADERS)
+    code = _code_sent_to(sent_emails, email)
+    for _ in range(5):
+        client.post("/auth/verify-email", json={"email": email, "code": "AAAAAAAA"}, headers=HEADERS)
+    # The right code no longer works once the attempt budget is spent.
+    res = client.post("/auth/verify-email", json={"email": email, "code": code}, headers=HEADERS)
+    assert res.status_code == 400
+
+    # And a resend inside the cooldown doesn't mint a fresh budget.
+    before = len(sent_emails)
+    assert client.post("/auth/resend-verification", json={"email": email}, headers=HEADERS).status_code == 202
+    assert len(sent_emails) == before
+
+
+def test_auth_login_locks_per_email_after_repeated_failures(client, sent_emails):
+    """The per-email budget is what stops a guessing run spread across many
+    IPs; once spent, even the right password is refused until it resets."""
+    limiter.reset()
+    try:
+        email = f"lockout_{uuid.uuid4().hex[:10]}@example.com"
+        _register_verified(client, sent_emails, email, "StrongPassword123!")
+        for _ in range(5):
+            res = client.post("/auth/login", json={"email": email, "password": "WrongPassword!"}, headers=HEADERS)
+            assert res.status_code == 401
+        locked = client.post("/auth/login", json={"email": email, "password": "StrongPassword123!"}, headers=HEADERS)
+        assert locked.status_code == 429
+    finally:
+        limiter.reset()
+
 
 def test_auth_login_nonexistent_email(client):
     logger.info("Testing login with an email that was never registered.")

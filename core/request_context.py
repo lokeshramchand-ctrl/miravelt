@@ -6,16 +6,12 @@ logger = logging.getLogger(__name__)
 
 
 def get_client_ip(request: Request) -> str:
-    """Extract client IP address from request, accounting for proxies.
-
-    Checks X-Forwarded-For, X-Real-IP, and Falls back to direct connection.
-    """
-    if x_forwarded_for := request.headers.get("x-forwarded-for"):
-        return x_forwarded_for.split(",")[0].strip()
-
-    if x_real_ip := request.headers.get("x-real-ip"):
-        return x_real_ip
-
+    """The connecting client's IP. Never read X-Forwarded-For here - any
+    client can forge it. Uvicorn rewrites request.client from that header
+    only when the connection comes from a proxy listed in
+    FORWARDED_ALLOW_IPS (see docker-compose_production.yaml), which is the
+    one place that trust decision belongs; slowapi's rate-limit key
+    (request.client.host) relies on the same setting."""
     if request.client:
         return request.client.host
 

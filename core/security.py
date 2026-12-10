@@ -27,6 +27,11 @@ def hash_password(password: str) -> str:
     return _password_hasher.hash(password)
 
 
+# Verified against when no account matches a login, so an unknown email costs
+# the same hasher work as a wrong password (no timing-based enumeration).
+DUMMY_PASSWORD_HASH = _password_hasher.hash("not-a-real-account")
+
+
 def verify_password(password: str, hashed_password: str) -> bool:
     """Constant-time-verified against the stored hash. Returns False for any
     mismatch or malformed/foreign hash rather than raising, so callers never

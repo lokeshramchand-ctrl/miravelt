@@ -1,4 +1,5 @@
 import logging
+import math
 import secrets
 from datetime import UTC, datetime, timedelta
 
@@ -7,7 +8,7 @@ from fastapi import Depends, HTTPException, Security, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from core.config import settings
-from models.schemas import User
+from models.schemas import User, UserRole
 from repositories.user_repository import user_repo
 
 logger = logging.getLogger(__name__)
@@ -88,6 +89,11 @@ def decode_access_token(token: str) -> dict:
     return payload
 
 
+def _as_utc(dt: datetime) -> datetime:
+    # Mongo hands back naive datetimes that are already UTC.
+    return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
+
+
 async def get_current_user(
     credentials: HTTPAuthorizationCredentials | None = Security(bearer_scheme),
 ) -> User:
@@ -109,7 +115,14 @@ async def get_current_user(
     user_id = payload.get("sub")
     user = await user_repo.get_by_id(user_id) if user_id else None
 
-    if user is None:
+    # A password reset invalidates every access token issued before it, not
+    # just the refresh tokens - otherwise a stolen token outlives the reset.
+    # iat has whole-second precision, so round the cutoff up: a token from the
+    # same second as the reset is rejected rather than possibly let through.
+    issued_before_reset = user is not None and user.password_changed_at is not None and (
+        payload.get("iat", 0) < math.ceil(_as_utc(user.password_changed_at).timestamp())
+    )
+    if user is None or issued_before_reset:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid access token",
@@ -149,6 +162,10 @@ def require_scope(required_scopes: str | list[str]):
         # get_current_user (above) already rejects missing/invalid credentials,
         # so by the time this line runs credentials is guaranteed non-None.
         token_scopes = decode_access_token(credentials.credentials).get("scopes", [])
+        # The "admin" claim is only as fresh as the token; re-check the role
+        # so a demotion takes effect now, not when the access token expires.
+        if current_user.role != UserRole.ADMIN:
+            token_scopes = [s for s in token_scopes if s != "admin"]
 
         if not any(scope in token_scopes for scope in required_scopes):
             raise HTTPException(

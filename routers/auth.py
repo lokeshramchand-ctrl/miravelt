@@ -1,24 +1,32 @@
+import asyncio
 import hashlib
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
-from fastapi import APIRouter, HTTPException, Request, status
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, status
+from limits import parse as parse_limit
 from pymongo.errors import DuplicateKeyError
 
 from core.config import settings
 from core.device_attestation import device_attestation_verifier
+from core.email import send_email
 from core.jwt_auth import create_access_token, generate_refresh_token
 from core.rate_limiter import limiter
-from core.security import hash_password, verify_password
+from core.request_context import get_client_ip
+from core.security import DUMMY_PASSWORD_HASH, hash_password, verify_password
 from models.schemas import (
+    EmailRequest,
     LoginRequest,
     LogoutRequest,
     RefreshRequest,
     RegisterRequest,
+    ResetPasswordRequest,
     TokenResponse,
     UserPublic,
     UserRole,
+    VerifyEmailRequest,
 )
+from repositories.auth_code_repository import PURPOSE_RESET_PASSWORD, PURPOSE_VERIFY_EMAIL, auth_code_repo
 from repositories.refresh_token_repository import refresh_token_repo
 from repositories.user_repository import user_repo
 
@@ -31,8 +39,45 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 
+# Clients match on this exact detail to route the user to code entry.
+EMAIL_NOT_VERIFIED_DETAIL = "Email address is not verified"
+INVALID_CODE_DETAIL = "Invalid or expired code"
+
+_LOGIN_FAILURE_LIMIT = parse_limit(settings.LOGIN_FAILURE_LIMIT)
+
+
 def _hash_refresh_token(raw_token: str) -> str:
     return hashlib.sha256(raw_token.encode()).hexdigest()
+
+
+def _login_failure_key(email: str) -> str:
+    # Hashed so raw addresses never land in Redis keys.
+    return hashlib.sha256(email.encode()).hexdigest()
+
+
+async def _hash(password: str) -> str:
+    # Argon2 is deliberately CPU-heavy - keep it off the event loop.
+    return await asyncio.to_thread(hash_password, password)
+
+
+async def _send_code(background_tasks: BackgroundTasks, user, purpose: str) -> None:
+    """Issues a fresh code and emails it after the response is sent. A no-op
+    inside the resend cooldown (auth_code_repository.RESEND_COOLDOWN)."""
+    if purpose == PURPOSE_VERIFY_EMAIL:
+        minutes = settings.EMAIL_VERIFICATION_CODE_EXPIRE_MINUTES
+        subject, action = "Verify your Miravelt email", "verify your email address"
+    else:
+        minutes = settings.PASSWORD_RESET_CODE_EXPIRE_MINUTES
+        subject, action = "Reset your Miravelt password", "reset your password"
+    code = await auth_code_repo.issue(user.id, purpose, timedelta(minutes=minutes))
+    if code is None:
+        return
+    body = (
+        f"Your code to {action} is: {code}\n\n"
+        f"It expires in {minutes} minutes and can be used once.\n"
+        "If you didn't request this, you can ignore this email."
+    )
+    background_tasks.add_task(send_email, user.email, subject, body)
 
 
 def _scopes_for(user) -> list[str]:
@@ -72,16 +117,18 @@ async def _issue_token_pair(
 
 @router.post("/register", response_model=UserPublic, status_code=status.HTTP_201_CREATED)
 @limiter.limit("5/minute")
-async def register(request: Request, payload: RegisterRequest):
-    """Creates a new user account. Gated behind the same X-Miravelt-API-Key
-    dependency as every other router (app.py) - the API key authenticates the
-    calling application; a JWT for the new user doesn't exist yet at this
-    point, since the account doesn't exist yet either."""
+async def register(request: Request, payload: RegisterRequest, background_tasks: BackgroundTasks):
+    """Creates a new, unverified user account and emails it a verification
+    code; POST /auth/verify-email must succeed before /auth/login will.
+    Gated behind the same X-Miravelt-API-Key dependency as every other
+    router (app.py) - the API key authenticates the calling application; a
+    JWT for the new user doesn't exist yet at this point, since the account
+    doesn't exist yet either."""
     existing = await user_repo.get_by_email(payload.email)
     if existing is not None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email is already registered")
 
-    hashed = hash_password(payload.password)
+    hashed = await _hash(payload.password)
     try:
         user = await user_repo.create_user(email=payload.email, hashed_password=hashed)
     except DuplicateKeyError as e:
@@ -91,25 +138,50 @@ async def register(request: Request, payload: RegisterRequest):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email is already registered") from e
 
     logger.info("New user account registered.")
+    await _send_code(background_tasks, user, PURPOSE_VERIFY_EMAIL)
     return user.to_public()
 
 
 @router.post("/login", response_model=TokenResponse)
 @limiter.limit("10/minute")
-async def login(request: Request, payload: LoginRequest):
+async def login(request: Request, payload: LoginRequest, background_tasks: BackgroundTasks):
+    # The per-IP limit above can't stop a password-guessing run spread over
+    # many IPs; this per-email budget can. Counted for unknown emails too, so
+    # hitting it reveals nothing about whether an account exists.
+    failure_key = _login_failure_key(payload.email)
+    if not limiter.limiter.test(_LOGIN_FAILURE_LIMIT, "login-failure", failure_key):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many failed sign-in attempts. Try again later or reset your password.",
+        )
+
     user = await user_repo.get_by_email(payload.email)
 
     # Verify against a real hash even when no user was found, so response
     # timing doesn't reveal whether the email is registered (a hasher call
     # takes measurably longer than skipping straight to the 401).
-    password_ok = verify_password(payload.password, user.hashed_password if user else hash_password(""))
+    password_ok = await asyncio.to_thread(
+        verify_password, payload.password, user.hashed_password if user else DUMMY_PASSWORD_HASH
+    )
 
     if user is None or not password_ok:
+        limiter.limiter.hit(_LOGIN_FAILURE_LIMIT, "login-failure", failure_key)
         logger.warning("Rejected login attempt with invalid credentials.")
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid email or password")
 
+    limiter.limiter.clear(_LOGIN_FAILURE_LIMIT, "login-failure", failure_key)
+
     if not user.is_active:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Account is disabled")
+
+    if not user.email_verified:
+        # Password was right, so this reveals nothing new; send a fresh code
+        # in case the one from registration expired.
+        await _send_code(background_tasks, user, PURPOSE_VERIFY_EMAIL)
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=EMAIL_NOT_VERIFIED_DETAIL)
+
+    # Observed by the server, never taken from the request body.
+    ip_address = get_client_ip(request)
 
     # Verify device attestation if provided/required
     attestation_result = None
@@ -145,13 +217,13 @@ async def login(request: Request, payload: LoginRequest):
         if device:
             device.last_login = datetime.now(UTC)
             device.user_agent = payload.user_agent or device.user_agent
-            device.ip_address = payload.ip_address or device.ip_address
+            device.ip_address = ip_address
         else:
             device = DeviceSession(
                 device_id=payload.device_id,
                 device_name=payload.device_name or "Unknown Device",
                 user_agent=payload.user_agent,
-                ip_address=payload.ip_address,
+                ip_address=ip_address,
                 last_login=datetime.now(UTC),
             )
             user.devices.append(device)
@@ -170,7 +242,7 @@ async def login(request: Request, payload: LoginRequest):
         device_id=payload.device_id,
         device_name=payload.device_name or "Unknown Device",
         user_agent=payload.user_agent,
-        ip_address=payload.ip_address,
+        ip_address=ip_address,
         scopes=_scopes_for(user),
     )
 
@@ -202,11 +274,20 @@ async def refresh(request: Request, payload: RefreshRequest):
     if user is None or not user.is_active:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid refresh token")
 
-    # Rotation: the presented token is single-use. Revoke it before issuing
-    # its replacement so it can never be redeemed a second time.
-    await refresh_token_repo.revoke(token_hash)
+    # Rotation: the presented token is single-use. The revoke is atomic, so
+    # of two concurrent refreshes with the same token exactly one wins; the
+    # loser gets a 401 rather than a second live token family.
+    if not await refresh_token_repo.revoke(token_hash):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid refresh token")
 
-    return await _issue_token_pair(user.id, scopes=_scopes_for(user))
+    return await _issue_token_pair(
+        user.id,
+        device_id=stored.get("device_id"),
+        device_name=stored.get("device_name"),
+        user_agent=stored.get("user_agent"),
+        ip_address=get_client_ip(request),
+        scopes=_scopes_for(user),
+    )
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
@@ -217,3 +298,58 @@ async def logout(request: Request, payload: LogoutRequest):
     deliberately doesn't require a still-valid access token - a client whose
     access token already expired must still be able to log out."""
     await refresh_token_repo.revoke(_hash_refresh_token(payload.refresh_token))
+
+
+@router.post("/verify-email", status_code=status.HTTP_204_NO_CONTENT)
+@limiter.limit("10/minute")
+async def verify_email(request: Request, payload: VerifyEmailRequest):
+    user = await user_repo.get_by_email(payload.email)
+    if user is None or not await auth_code_repo.consume(user.id, PURPOSE_VERIFY_EMAIL, payload.code):
+        # Same answer for an unknown email, so this can't enumerate accounts.
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=INVALID_CODE_DETAIL)
+    await user_repo.update_user(user.id, {"email_verified": True})
+
+
+@router.post("/resend-verification", status_code=status.HTTP_202_ACCEPTED)
+@limiter.limit("5/minute")
+async def resend_verification(request: Request, payload: EmailRequest, background_tasks: BackgroundTasks):
+    """Always 202, whether or not the address has an unverified account."""
+    user = await user_repo.get_by_email(payload.email)
+    if user is not None and user.is_active and not user.email_verified:
+        await _send_code(background_tasks, user, PURPOSE_VERIFY_EMAIL)
+
+
+@router.post("/forgot-password", status_code=status.HTTP_202_ACCEPTED)
+@limiter.limit("5/minute")
+async def forgot_password(request: Request, payload: EmailRequest, background_tasks: BackgroundTasks):
+    """Always 202, whether or not the address has an account; the email goes
+    out after the response, so timing doesn't tell either."""
+    user = await user_repo.get_by_email(payload.email)
+    if user is not None and user.is_active:
+        await _send_code(background_tasks, user, PURPOSE_RESET_PASSWORD)
+
+
+@router.post("/reset-password", status_code=status.HTTP_204_NO_CONTENT)
+@limiter.limit("10/minute")
+async def reset_password(request: Request, payload: ResetPasswordRequest):
+    """Sets a new password and ends every existing session: refresh tokens
+    are revoked and access tokens issued before now stop working
+    (core/jwt_auth.py checks password_changed_at)."""
+    user = await user_repo.get_by_email(payload.email)
+    if user is None or not user.is_active or not await auth_code_repo.consume(
+        user.id, PURPOSE_RESET_PASSWORD, payload.code
+    ):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=INVALID_CODE_DETAIL)
+
+    await user_repo.update_user(
+        user.id,
+        {
+            "hashed_password": await _hash(payload.new_password),
+            "password_changed_at": datetime.now(UTC),
+            # The code arrived by email, so the inbox is proven too.
+            "email_verified": True,
+        },
+    )
+    await refresh_token_repo.revoke_all_for_user(user.id)
+    limiter.limiter.clear(_LOGIN_FAILURE_LIMIT, "login-failure", _login_failure_key(payload.email))
+    logger.info("Password reset completed; all sessions revoked.")

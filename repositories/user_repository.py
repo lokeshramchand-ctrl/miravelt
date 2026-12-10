@@ -39,6 +39,7 @@ class UserRepository:
             "email": email,
             "hashed_password": hashed_password,
             "is_active": True,
+            "email_verified": False,
             "created_at": now,
             "updated_at": now,
         }

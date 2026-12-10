@@ -107,6 +107,9 @@ async def lifespan(app: FastAPI):
     # posture as Milvus/Ollama above.
     cache.connect()
 
+    if not settings.SMTP_HOST and settings.ENVIRONMENT != "development":
+        logger.error("SMTP_HOST is not set: new accounts can't verify their email and passwords can't be reset.")
+
     yield
 
     logger.info("Tearing down application lifespan...")

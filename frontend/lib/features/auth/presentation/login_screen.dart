@@ -14,6 +14,7 @@ import '../../developer/presentation/developer_settings.dart';
 import '../../statements/presentation/period_providers.dart';
 import 'auth_controller.dart';
 import 'auth_state.dart';
+import 'email_code_screens.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -38,13 +39,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
-    await ref.read(authControllerProvider.notifier).login(
-          email: _emailController.text.trim(),
-          password: _passwordController.text,
-        );
+    final email = _emailController.text.trim().toLowerCase();
+    final password = _passwordController.text;
+    await ref.read(authControllerProvider.notifier).login(email: email, password: password);
     final state = ref.read(authControllerProvider);
     if (state.hasError && mounted) {
       final error = state.error;
+      if (isEmailNotVerified(error)) {
+        // The backend just emailed a fresh code for this account.
+        context.push('/verify-email', extra: (email: email, password: password));
+        return;
+      }
       final message = error is ApiException ? error.message : 'Something went wrong. Please try again.';
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
     }
@@ -111,7 +116,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     return null;
                   },
                 ),
-                const SizedBox(height: 28),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: () => context.push('/reset-password', extra: _emailController.text.trim()),
+                    child: Text('Forgot password?', style: AppTypography.footnote12.copyWith(color: AppColors.accentDim)),
+                  ),
+                ),
+                const SizedBox(height: 12),
                 PrimaryPillButton(label: 'Sign in', onPressed: _submit, loading: isLoading),
                 const SizedBox(height: 18),
                 Center(

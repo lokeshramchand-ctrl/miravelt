@@ -35,16 +35,18 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
-    await ref.read(authControllerProvider.notifier).registerAndLogin(
-          email: _emailController.text.trim(),
-          password: _passwordController.text,
-        );
+    final email = _emailController.text.trim().toLowerCase();
+    final password = _passwordController.text;
+    await ref.read(authControllerProvider.notifier).register(email: email, password: password);
     final state = ref.read(authControllerProvider);
-    if (state.hasError && mounted) {
+    if (!mounted) return;
+    if (state.hasError) {
       final error = state.error;
       final message = error is ApiException ? error.message : 'Something went wrong. Please try again.';
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+      return;
     }
+    context.pushReplacement('/verify-email', extra: (email: email, password: password));
   }
 
   @override

@@ -75,6 +75,7 @@ class MongoDB:
         cls.retraining_queue = cls.db.get_collection("retraining_queue")
         cls.users = cls.db.get_collection("users")
         cls.refresh_tokens = cls.db.get_collection("refresh_tokens")
+        cls.auth_codes = cls.db.get_collection("auth_codes")
         cls.statements = cls.db.get_collection("statements")
         cls.jobs = cls.db.get_collection("jobs")
         cls.app_releases = cls.db.get_collection("app_releases")
@@ -134,6 +135,9 @@ class MongoDB:
             await cls.refresh_tokens.create_index("token_hash", unique=True, background=True)
             await cls.refresh_tokens.create_index("user_id", background=True)
             await cls.refresh_tokens.create_index("expires_at", expireAfterSeconds=0, background=True)
+            # repositories/auth_code_repository.py: one live code per (user, purpose).
+            await cls.auth_codes.create_index([("user_id", 1), ("purpose", 1)], unique=True, background=True)
+            await cls.auth_codes.create_index("expires_at", expireAfterSeconds=0, background=True)
 
             # Statement ingestion (repositories/statement_repository.py,
             # repositories/transaction_repository.py, repositories/job_repository.py).

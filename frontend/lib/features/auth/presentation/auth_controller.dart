@@ -45,13 +45,14 @@ class AuthController extends AsyncNotifier<AuthState> {
     });
   }
 
-  Future<void> registerAndLogin({required String email, required String password}) async {
+  /// Creates the account but doesn't sign in: the backend refuses login
+  /// until the emailed code is entered (VerifyEmailScreen), which then
+  /// calls [login].
+  Future<void> register({required String email, required String password}) async {
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
-      final repo = ref.read(authRepositoryProvider);
-      await repo.register(email: email, password: password);
-      final user = await repo.login(email: email, password: password);
-      return AuthState.authenticated(user);
+      await ref.read(authRepositoryProvider).register(email: email, password: password);
+      return const AuthState.unauthenticated();
     });
   }
 

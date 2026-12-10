@@ -5,6 +5,7 @@ import 'package:miravelt/core/network/api_client.dart';
 import 'package:miravelt/core/network/api_exception.dart';
 import 'package:miravelt/core/storage/token_storage.dart';
 import 'package:miravelt/features/auth/data/auth_repository.dart';
+import 'package:miravelt/features/auth/presentation/email_code_screens.dart';
 
 import '../../support/fake_http_client_adapter.dart';
 import '../../support/fake_secure_storage_platform.dart';
@@ -131,6 +132,40 @@ void main() {
     test('does not call the server when there is no session to end', () async {
       await repository.logout();
       expect(adapter.requests, isEmpty);
+    });
+  });
+
+  group('email verification and reset', () {
+    test("an unverified account's login 403 is recognised, a disabled one's is not", () async {
+      FakeResponse forbidden(String detail) => FakeResponse(
+            statusCode: 403,
+            body: {
+              'error': {'detail': detail, 'request_id': 'req_1'},
+            },
+          );
+      adapter.queue('POST', '/auth/login', forbidden('Email address is not verified'));
+      adapter.queue('POST', '/auth/login', forbidden('Account is disabled'));
+
+      Future<Object?> loginError() async {
+        try {
+          await repository.login(email: 'test@miravelt.dev', password: 'TestPass123!');
+        } catch (e) {
+          return e;
+        }
+        return null;
+      }
+
+      expect(isEmailNotVerified(await loginError()), isTrue);
+      expect(isEmailNotVerified(await loginError()), isFalse);
+      expect(await tokenStorage.hasSession(), isFalse);
+    });
+
+    test('reset sends the snake_case body the backend expects', () async {
+      adapter.queue('POST', '/auth/reset-password', const FakeResponse(statusCode: 204));
+
+      await repository.resetPassword(email: 'test@miravelt.dev', code: 'ABCD2345', newPassword: 'NewPass456!');
+
+      expect(adapter.requests.single.data, {'email': 'test@miravelt.dev', 'code': 'ABCD2345', 'new_password': 'NewPass456!'});
     });
   });
 }
