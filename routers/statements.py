@@ -87,7 +87,8 @@ def _inspect_statement_pdf(raw_bytes: bytes, password: str | None):
 
 
 @router.post("/upload", response_model=StatementUploadResponse, status_code=status.HTTP_202_ACCEPTED)
-@limiter.limit("10/minute")
+# Each upload runs PDF parsing plus an LLM insight call on the worker.
+@limiter.limit("10/minute;50/day")
 async def upload_statement(
     request: Request,
     file: UploadFile = File(..., description="A Google Pay 'Transaction statement' PDF"),

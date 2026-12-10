@@ -16,11 +16,11 @@ class ExplainRequest(BaseModel):
     )
 
 @router.post("/explain")
-@limiter.limit("20/minute")
+@limiter.limit("20/minute;200/day")
 async def explain_transaction(request: Request, payload: ExplainRequest):
     """
     RAG Pipeline: Retrieves behavioral vectors and generates a strict, grounded explanation.
-    Rate-limited tighter than the default (20/minute) since each call triggers an
+    Rate-limited tighter than the default (20/minute, 200/day per user) since each call triggers an
     embedding call plus an LLM generation call against Ollama - both expensive
     relative to the rest of the API, and a plausible resource-exhaustion vector.
     """

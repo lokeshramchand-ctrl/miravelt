@@ -116,7 +116,7 @@ async def _issue_token_pair(
 
 
 @router.post("/register", response_model=UserPublic, status_code=status.HTTP_201_CREATED)
-@limiter.limit("5/minute")
+@limiter.limit("5/minute;20/day")
 async def register(request: Request, payload: RegisterRequest, background_tasks: BackgroundTasks):
     """Creates a new, unverified user account and emails it a verification
     code; POST /auth/verify-email must succeed before /auth/login will.

@@ -73,6 +73,13 @@ def sent_emails(monkeypatch):
     return sent
 
 
+@pytest.fixture(autouse=True)
+def _fresh_rate_limits():
+    """Every test shares one client IP and mostly one user, so without this
+    the app-wide budget would leak from one test into the next."""
+    limiter.reset()
+
+
 def _code_sent_to(sent_emails, email: str) -> str:
     body = next(m["body"] for m in reversed(sent_emails) if m["to"] == email)
     return re.search(r"is: ([A-Z2-9]{8})", body).group(1)
@@ -617,6 +624,22 @@ def test_security_log_records_failures_and_flags_repeat_offenders(client, caplog
     assert email not in "\n".join(lines)  # only a hash of the account is logged
     assert sum("security_event=denied" in line for line in lines) == 5
     assert sum("security_event=suspicious_ip" in line for line in lines) == 1
+
+
+def test_default_rate_limit_applies_per_account(client):
+    """Every route counts against one app-wide budget (RATE_LIMIT_API_CALLS),
+    counted per signed-in account: one user hammering an endpoint is cut off
+    without affecting another user behind the same IP."""
+    limiter.reset()
+    try:
+        greedy, polite = _register_and_token(client), _register_and_token(client)
+        budget = int(settings.RATE_LIMIT_API_CALLS.split("/")[0])
+        statuses = [client.get("/users/me", headers=greedy).status_code for _ in range(budget + 1)]
+        assert statuses[:budget] == [200] * budget
+        assert statuses[budget] == 429
+        assert client.get("/users/me", headers=polite).status_code == 200
+    finally:
+        limiter.reset()
 
 
 def test_https_enforcement_ignores_a_forged_forwarded_proto():
