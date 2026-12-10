@@ -13,6 +13,13 @@ final authRepositoryProvider = Provider<AuthRepository>((ref) {
 
 final authControllerProvider = AsyncNotifierProvider<AuthController, AuthState>(AuthController.new);
 
+/// The signed-in user's id, or null. Per-user providers watch this so they
+/// reset when the account changes or the user signs out.
+final signedInUserIdProvider = Provider<String?>((ref) {
+  final state = ref.watch(authControllerProvider).valueOrNull;
+  return state is AuthAuthenticated ? state.user.id : null;
+});
+
 class AuthController extends AsyncNotifier<AuthState> {
   @override
   Future<AuthState> build() async {

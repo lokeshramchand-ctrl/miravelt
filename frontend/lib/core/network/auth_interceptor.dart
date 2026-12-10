@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 
 import '../config/app_config.dart';
 import '../storage/token_storage.dart';
@@ -22,7 +23,12 @@ class AuthInterceptor extends Interceptor {
   final Future<void> Function() _onSessionExpired;
   final Dio _refreshDio;
 
-  Completer<bool>? _refreshInFlight;
+  /// The Dio used for the refresh call and the retried request - exposed so
+  /// tests can swap in a fake adapter.
+  @visibleForTesting
+  Dio get refreshDio => _refreshDio;
+
+  Completer<bool?>? _refreshInFlight;
 
   @override
   Future<void> onRequest(RequestOptions options, RequestInterceptorHandler handler) async {
@@ -46,6 +52,12 @@ class AuthInterceptor extends Interceptor {
     }
 
     final refreshed = await _refreshTokens();
+    if (refreshed == null) {
+      // Couldn't reach the server (offline, timeout, 5xx): the session may well
+      // still be valid, so keep the tokens and let the caller see the error.
+      handler.next(err);
+      return;
+    }
     if (!refreshed) {
       await _tokenStorage.clear();
       await _onSessionExpired();
@@ -68,19 +80,21 @@ class AuthInterceptor extends Interceptor {
   /// Single-flight refresh: if a refresh is already underway, every caller
   /// awaits the same result instead of racing the rotating refresh token
   /// (the backend revokes it after first use).
-  Future<bool> _refreshTokens() {
+  Future<bool?> _refreshTokens() {
     final inFlight = _refreshInFlight;
     if (inFlight != null) return inFlight.future;
 
-    final completer = Completer<bool>();
+    final completer = Completer<bool?>();
     _refreshInFlight = completer;
-    _doRefresh().then(completer.complete).catchError((_) => completer.complete(false)).whenComplete(() {
+    _doRefresh().then(completer.complete).catchError((_) => completer.complete(null)).whenComplete(() {
       _refreshInFlight = null;
     });
     return completer.future;
   }
 
-  Future<bool> _doRefresh() async {
+  /// true = refreshed, false = the server rejected the refresh token (session
+  /// is over), null = inconclusive (network error / server trouble).
+  Future<bool?> _doRefresh() async {
     final refreshToken = await _tokenStorage.readRefreshToken();
     if (refreshToken == null) return false;
 
@@ -92,8 +106,9 @@ class AuthInterceptor extends Interceptor {
         refreshToken: data['refresh_token'] as String,
       );
       return true;
-    } on DioException {
-      return false;
+    } on DioException catch (e) {
+      final status = e.response?.statusCode;
+      return status != null && status >= 400 && status < 500 ? false : null;
     }
   }
 }

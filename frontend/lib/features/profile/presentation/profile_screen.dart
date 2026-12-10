@@ -238,6 +238,8 @@ class ProfileScreen extends ConsumerWidget {
       messenger.showSnackBar(SnackBar(content: const Text('Name updated'), backgroundColor: AppColors.surface3));
     } on ApiException catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(e.message), backgroundColor: AppColors.rose));
+    } catch (_) {
+      messenger.showSnackBar(SnackBar(content: const Text("Couldn't update your name. Please try again."), backgroundColor: AppColors.rose));
     }
   }
 

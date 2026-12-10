@@ -146,6 +146,10 @@ class _PeriodTileState extends ConsumerState<_PeriodTile> {
       if (!mounted) return;
       setState(() => _deleting = false);
       messenger.showSnackBar(SnackBar(content: Text(e.message), backgroundColor: AppColors.rose));
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _deleting = false);
+      messenger.showSnackBar(SnackBar(content: const Text("Couldn't delete this period. Please try again."), backgroundColor: AppColors.rose));
     }
   }
 }

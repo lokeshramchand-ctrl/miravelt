@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/providers/feature_providers.dart';
 import '../../../core/providers/settings_providers.dart';
+import '../../auth/presentation/auth_controller.dart';
 import '../../statements/presentation/period_providers.dart';
 import 'upload_state.dart';
 
@@ -17,7 +18,11 @@ class UploadController extends Notifier<UploadState> {
   int? _lastSize;
 
   @override
-  UploadState build() => const UploadState();
+  UploadState build() {
+    // A different signed-in user starts with a clean upload state.
+    ref.watch(signedInUserIdProvider);
+    return const UploadState();
+  }
 
   Future<void> pickAndUpload() async {
     final result = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['pdf'], withData: false);
@@ -36,7 +41,8 @@ class UploadController extends Notifier<UploadState> {
   }
 
   Future<void> _upload({required String path, required String name, required int sizeBytes, String? password}) async {
-    _cancelToken = CancelToken();
+    final cancelToken = CancelToken();
+    _cancelToken = cancelToken;
     state = state.copyWith(
       stage: UploadStage.uploading,
       fileName: name,
@@ -51,7 +57,7 @@ class UploadController extends Notifier<UploadState> {
         filename: name,
         password: password,
         keepOriginalPdf: ref.read(keepOriginalPdfsProvider),
-        cancelToken: _cancelToken,
+        cancelToken: cancelToken,
         onSendProgress: (sent, total) {
           if (total <= 0) return;
           state = state.copyWith(progressPercent: sent / total * 100);
@@ -61,12 +67,10 @@ class UploadController extends Notifier<UploadState> {
       state = state.copyWith(stage: UploadStage.recognized, jobId: response.jobId, statement: statement);
       ref.invalidate(periodsProvider);
     } on ApiException catch (e) {
-      if (e is ApiHttpException && e.statusCode == 413) {
-        state = state.copyWith(stage: UploadStage.rejected, errorMessage: 'This file is too large - Miravelt accepts statements up to 10MB.');
-        return;
-      }
+      if (cancelToken.isCancelled) return; // cancel() already reset the state
       state = state.copyWith(stage: UploadStage.rejected, errorMessage: e.message);
     } catch (_) {
+      if (cancelToken.isCancelled) return;
       state = state.copyWith(stage: UploadStage.rejected, errorMessage: 'Something went wrong. Please try again.');
     }
   }

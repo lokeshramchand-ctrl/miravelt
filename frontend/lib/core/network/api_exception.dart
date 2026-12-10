@@ -67,6 +67,15 @@ final class ApiSessionExpiredException extends ApiException {
       : super(401, message);
 }
 
+/// The backend wraps errors as {"error": {"detail": ...}} (core/error_handlers.py),
+/// while slowapi's 429 is {"error": "(string)"} - accept both, plus a bare {"detail"}.
+String? _errorDetail(Object? data) {
+  if (data is! Map) return null;
+  final error = data['error'];
+  if (error is Map) return error['detail']?.toString();
+  return (error ?? data['detail'])?.toString();
+}
+
 ApiException apiExceptionFromDioError(DioException error) {
   final response = error.response;
   if (response == null) {
@@ -85,15 +94,13 @@ ApiException apiExceptionFromDioError(DioException error) {
   final data = response.data;
 
   if (status == 413) {
-    final detail = data is Map ? data['detail']?.toString() : null;
-    return ApiPayloadTooLargeException(detail ?? 'This file is too large.');
+    return ApiPayloadTooLargeException(_errorDetail(data) ?? 'This file is too large.');
   }
 
   if (status == 429) {
     final retryAfter = response.headers.value('Retry-After');
-    final rawError = data is Map ? data['error']?.toString() : null;
     return ApiRateLimitException(
-      rawError ?? "You're doing that too often. Try again shortly.",
+      _errorDetail(data) ?? "You're doing that too often. Try again shortly.",
       retryAfterSeconds: retryAfter == null ? null : int.tryParse(retryAfter),
     );
   }

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/notifications/local_notifications_service.dart';
+import '../../../core/network/api_exception.dart';
 import '../../../core/providers/settings_providers.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -89,7 +90,9 @@ class _AnalysingScreenState extends ConsumerState<AnalysingScreen> {
             padding: const EdgeInsets.fromLTRB(AppSpacing.gutter, 14, AppSpacing.gutter, 30),
             child: jobAsync.when(
               loading: () => Center(child: CircularProgressIndicator(color: AppColors.accent)),
-              error: (error, _) => _ErrorBody(message: error.toString()),
+              error: (error, _) => _ErrorBody(
+                message: error is ApiException ? error.message : 'Something went wrong while checking your statement.',
+              ),
               data: (job) {
                 if (job.status == JobStatus.failed) {
                   WidgetsBinding.instance.addPostFrameCallback((_) => _notifyIfRequested(failed: true));

@@ -13,7 +13,7 @@ class JobsRepository {
   }
 
   /// Polls until the job reaches a terminal state (COMPLETED/FAILED), or
-  /// [timeout] elapses. There's no push/webhook - see docs/API_REFERENCE.md §4.
+  /// [timeout] elapses (then it throws, so a stuck job can't spin forever). There's no push/webhook - see docs/API_REFERENCE.md §4.
   ///
   /// A network-level failure (timeout, dropped connection) is retried up to
   /// [maxConsecutiveNetworkErrors] times in a row before surfacing: the
@@ -33,14 +33,17 @@ class JobsRepository {
       try {
         job = await get(jobId);
         networkErrors = 0;
-      } on ApiNetworkException {
-        if (++networkErrors > maxConsecutiveNetworkErrors) rethrow;
+      } on ApiException catch (e) {
+        final transient = e is ApiNetworkException || (e.statusCode != null && e.statusCode! >= 500);
+        if (!transient || ++networkErrors > maxConsecutiveNetworkErrors) rethrow;
         await Future.delayed(interval);
         continue;
       }
       yield job;
       if (job.status == JobStatus.completed || job.status == JobStatus.failed) return;
-      if (deadline != null && DateTime.now().isAfter(deadline)) return;
+      if (deadline != null && DateTime.now().isAfter(deadline)) {
+        throw const ApiNetworkException('This is taking longer than expected. Check back in a few minutes.');
+      }
       await Future.delayed(interval);
     }
   }
