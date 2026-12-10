@@ -119,7 +119,8 @@ async def upload_statement(
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="File must be a PDF.")
 
     filename = _safe_filename(file.filename)
-    # Read in chunks and stop at the PDF limit so an oversized body is never fully buffered.
+    # Read in chunks and stop at the PDF limit: no second in-memory copy of an oversized upload
+    # (Starlette has already spooled the body to a temp file, capped by MAX_REQUEST_BODY_BYTES).
     limit = settings.MAX_STATEMENT_PDF_BYTES
     chunks, size = [], 0
     while chunk := await file.read(1024 * 1024):

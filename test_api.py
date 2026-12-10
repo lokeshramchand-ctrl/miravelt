@@ -1567,11 +1567,22 @@ def test_sweep_fails_old_unfinished_statements_with_no_job(client, auth_user):
         fresh = database.statements.insert_one(
             {"user_id": auth_user["user_id"], "original_filename": "f.pdf", "processing_status": "PENDING", "uploaded_at": datetime.now(UTC)}
         ).inserted_id
+        # Old statement but a healthy queued job: left to the job-driven sweep.
+        queued_job = database.jobs.insert_one(
+            {"user_id": auth_user["user_id"], "job_type": "STATEMENT_PROCESSING", "resource_type": "statement",
+             "resource_id": "x", "status": "QUEUED", "progress_percent": 0, "created_at": datetime.now(UTC)}
+        ).inserted_id
+        queued = database.statements.insert_one(
+            {"user_id": auth_user["user_id"], "original_filename": "q.pdf", "processing_status": "PENDING",
+             "uploaded_at": old, "current_job_id": str(queued_job)}
+        ).inserted_id
         client.portal.call(_sweep_stale_statement_jobs)
         assert database.statements.find_one({"_id": stale})["processing_status"] == "FAILED"
         assert database.statements.find_one({"_id": fresh})["processing_status"] == "PENDING"
+        assert database.statements.find_one({"_id": queued})["processing_status"] == "PENDING"
     finally:
-        database.statements.delete_many({"_id": {"$in": [stale, fresh]}})
+        database.statements.delete_many({"_id": {"$in": [stale, fresh, queued]}})
+        database.jobs.delete_many({"_id": queued_job})
         mongo_client.close()
 
 

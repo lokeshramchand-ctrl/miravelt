@@ -39,6 +39,7 @@ class StatementService:
 
     async def process_statement(self, statement_id: str, job_id: str, full_text: str) -> None:
         start_time = time.monotonic()
+        prior_owners: list[str] = []
         try:
             # get_by_id and the job claim are inside this try too (they
             # weren't originally) - a job that fails before ever reaching
@@ -124,6 +125,9 @@ class StatementService:
             generic_message = "Statement processing failed due to an internal error."
             await statement_repo.mark_failed(statement_id, generic_message)
             await job_repo.mark_failed(job_id, generic_message)
+            # Rows this attempt already took over left their old owners.
+            for owner_id in prior_owners:
+                await self._refresh_after_rows_lost(owner_id)
 
     async def _refresh_after_rows_lost(self, statement_id: str) -> None:
         """Best effort: a failure here must not fail the upload that triggered it."""

@@ -86,7 +86,7 @@ class UserRepository:
 
     async def list_page(self, page: int, page_size: int) -> tuple[list[User], int]:
         total = await db.users.count_documents({})
-        cursor = db.users.find().sort("created_at", -1).skip((page - 1) * page_size).limit(page_size)
+        cursor = db.users.find().sort([("created_at", -1), ("_id", -1)]).skip((page - 1) * page_size).limit(page_size)
         users = []
         async for doc in cursor:
             doc["_id"] = str(doc["_id"])

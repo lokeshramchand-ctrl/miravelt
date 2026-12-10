@@ -211,24 +211,34 @@ class StatementRepository:
         )
 
     async def fail_stale_unfinished(self, older_than_minutes: int, error_message: str) -> int:
-        """Fails statements stuck PENDING/PROCESSING past the cutoff whatever
-        their job says - covers a statement whose job was never created or
-        was failed before the statement was (the job-driven sweep can't see those)."""
+        """Fails statements stuck PENDING/PROCESSING past the cutoff that have
+        no live (QUEUED/RUNNING) job - a statement whose job was never created,
+        or already failed. The job-driven sweep can't see those; a statement
+        with a live job is left to that sweep so a queued-but-healthy upload
+        is never failed early."""
         cutoff = datetime.now(UTC) - timedelta(minutes=older_than_minutes)
-        result = await db.statements.update_many(
+        candidates = db.statements.find(
             {
                 "processing_status": {"$in": [StatementStatus.PENDING.value, StatementStatus.PROCESSING.value]},
                 "uploaded_at": {"$lt": cutoff},
             },
-            {
-                "$set": {
-                    "processing_status": StatementStatus.FAILED.value,
-                    "error_message": error_message,
-                    "processing_completed_at": datetime.now(UTC),
-                }
-            },
+            {"current_job_id": 1},
         )
-        return result.modified_count
+        failed = 0
+        async for doc in candidates:
+            job_id = doc.get("current_job_id")
+            if job_id:
+                try:
+                    live = await db.jobs.find_one(
+                        {"_id": ObjectId(job_id), "status": {"$in": ["QUEUED", "RUNNING"]}}, {"_id": 1}
+                    )
+                except InvalidId:
+                    live = None
+                if live:
+                    continue
+            await self.mark_failed(str(doc["_id"]), error_message)
+            failed += 1
+        return failed
 
     async def delete(self, statement_id: str) -> None:
         await db.statements.delete_one({"_id": ObjectId(statement_id)})
