@@ -52,6 +52,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         return onSplash || onAuthPages ? null : '/splash';
       }
 
+      // The stored session couldn't be checked (offline / server trouble): stay on
+      // the splash, which offers a retry, instead of dropping a signed-in user at login.
+      if (authAsync.hasError && !authAsync.hasValue) return onSplash ? null : '/splash';
+
       final authState = authAsync.valueOrNull;
       if (authState == null || authState is AuthUnauthenticated) {
         return onAuthPages ? null : '/login';

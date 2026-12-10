@@ -64,6 +64,8 @@ class MiraveltSegmentedControl<T> extends StatelessWidget {
             Semantics(
               button: true,
               selected: option.$1 == value,
+              label: option.$2,
+              excludeSemantics: true,
               child: GestureDetector(
                 onTap: () => onChanged(option.$1),
                 child: AnimatedContainer(

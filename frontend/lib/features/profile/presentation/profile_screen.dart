@@ -234,7 +234,7 @@ class ProfileScreen extends ConsumerWidget {
     final messenger = ScaffoldMessenger.of(context);
     try {
       await ref.read(authRepositoryProvider).updateProfile(fullName: result.isEmpty ? null : result);
-      ref.invalidate(authControllerProvider);
+      await ref.read(authControllerProvider.notifier).refreshUser();
       messenger.showSnackBar(SnackBar(content: const Text('Name updated'), backgroundColor: AppColors.surface3));
     } on ApiException catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(e.message), backgroundColor: AppColors.rose));

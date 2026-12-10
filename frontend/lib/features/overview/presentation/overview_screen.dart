@@ -134,16 +134,21 @@ class _Header extends ConsumerWidget {
                 child: SizedBox(
                   width: 44,
                   height: 44,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => context.push('/profile'),
-                    child: Center(
-                      child: UserAvatar(
-                        seed: avatarSeed,
-                        initials: initials,
-                        size: 40,
-                        gradient: LinearGradient(colors: [AppColors.accent, AppColors.accentDim]),
-                        foregroundColor: AppColors.accentInk,
+                  child: Semantics(
+                    button: true,
+                    label: 'Open profile',
+                    excludeSemantics: true,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => context.push('/profile'),
+                      child: Center(
+                        child: UserAvatar(
+                          seed: avatarSeed,
+                          initials: initials,
+                          size: 40,
+                          gradient: LinearGradient(colors: [AppColors.accent, AppColors.accentDim]),
+                          foregroundColor: AppColors.accentInk,
+                        ),
                       ),
                     ),
                   ),

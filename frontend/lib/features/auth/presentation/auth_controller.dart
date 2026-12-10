@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/network/api_exception.dart';
 import '../../../core/providers/core_providers.dart';
 import '../data/auth_repository.dart';
 import 'auth_state.dart';
@@ -39,6 +40,11 @@ class AuthController extends AsyncNotifier<AuthState> {
     try {
       final user = await repo.fetchCurrentUser();
       return AuthState.authenticated(user);
+    } on ApiException catch (e) {
+      // Only a definitive rejection means signed out. Offline, a timeout, 429 or
+      // 5xx keeps the stored session and surfaces as an error the splash can retry.
+      if (e.statusCode == 401 || e.statusCode == 403) return const AuthState.unauthenticated();
+      rethrow;
     } catch (_) {
       return const AuthState.unauthenticated();
     }

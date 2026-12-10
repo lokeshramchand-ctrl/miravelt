@@ -99,10 +99,14 @@ class _Tab extends StatelessWidget {
           children: [
             Icon(selected ? spec.activeIcon : spec.icon, size: 22, color: color),
             const SizedBox(height: 2),
-            Text(
-              spec.label,
-              maxLines: 1,
-              style: AppTypography.captionStrong.copyWith(color: selected ? AppColors.text : AppColors.textMuted, height: 1.2),
+            // Large system text scales must shrink the label, not clip or overflow the bar.
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                spec.label,
+                maxLines: 1,
+                style: AppTypography.captionStrong.copyWith(color: selected ? AppColors.text : AppColors.textMuted, height: 1.2),
+              ),
             ),
           ],
         ),
