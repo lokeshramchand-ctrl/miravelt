@@ -74,10 +74,10 @@ async def download_release(version_code: int, platform: AppPlatform = AppPlatfor
 @router.post("/releases", response_model=AppReleaseResponse, dependencies=[Depends(validate_admin_key)])
 async def publish_release(
     apk: UploadFile = File(...),
-    version_code: int = Form(...),
-    version_name: str = Form(...),
-    release_notes: str = Form(""),
-    min_supported_version_code: int | None = Form(None),
+    version_code: int = Form(..., ge=1),
+    version_name: str = Form(..., min_length=1, max_length=50, pattern=r"^[0-9A-Za-z.+_-]+$"),
+    release_notes: str = Form("", max_length=5000),
+    min_supported_version_code: int | None = Form(None, ge=1),
     platform: AppPlatform = Form(AppPlatform.ANDROID),
 ):
     """Uploads a new build and marks it latest. Operator-only (same
@@ -95,6 +95,8 @@ async def publish_release(
         )
     if len(raw_bytes) == 0:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Uploaded file is empty")
+    if not raw_bytes.startswith(b"PK\x03\x04"):  # an APK is a ZIP archive
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="File is not an APK")
 
     existing = await app_release_repo.get_by_version_code(platform, version_code)
     if existing is not None:

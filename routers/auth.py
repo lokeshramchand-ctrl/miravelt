@@ -193,15 +193,10 @@ async def login(request: Request, payload: LoginRequest, background_tasks: Backg
                 payload.attestation_token,
                 payload.attestation_nonce or ""
             )
-        elif payload.attestation_type == "app_attest":
+        else:  # "app_attest" - LoginRequest admits no other value
             attestation_result = await device_attestation_verifier.verify_app_attest(
                 payload.attestation_token,
                 payload.attestation_nonce or ""
-            )
-        else:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Unknown attestation type: {payload.attestation_type}"
             )
 
         if not attestation_result.is_valid and settings.DEVICE_ATTESTATION_REQUIRED:

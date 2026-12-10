@@ -4,15 +4,15 @@ from pydantic import BaseModel, Field
 from core.jwt_auth import get_current_user
 from feedback.feedback_service import feedback_service
 from feedback.retraining_queue import retraining_manager
-from models.schemas import User
+from models.schemas import SingleLine, User
 from repositories.transaction_repository import transaction_repo
 
 router = APIRouter(prefix="/v1/feedback", tags=["Continuous Learning"])
 
 class FeedbackRequest(BaseModel):
-    transaction_id: str = Field(..., min_length=1, max_length=100)
-    original_prediction: str = Field(..., min_length=1, max_length=100)
-    corrected_category: str = Field(..., min_length=1, max_length=100)
+    transaction_id: str = Field(..., pattern=r"^[0-9a-f]{24}$", description="Transaction ObjectId")
+    original_prediction: SingleLine(100)
+    corrected_category: SingleLine(100)
     confidence: float = Field(..., ge=0.0, le=1.0)
 
 @router.post("/")

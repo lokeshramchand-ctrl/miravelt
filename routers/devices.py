@@ -1,17 +1,19 @@
 import logging
 from datetime import UTC, datetime
+from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Path, status
 from pydantic import BaseModel, Field
 
 from core.jwt_auth import get_current_user
-from models.schemas import DeviceSession, User
+from models.schemas import DeviceSession, SingleLine, User
 from repositories.refresh_token_repository import refresh_token_repo
 from repositories.user_repository import user_repo
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/devices", tags=["Devices"])
+DeviceIdPath = Annotated[str, Path(max_length=128)]
 
 
 class DeviceInfo(BaseModel):
@@ -25,8 +27,8 @@ class DeviceInfo(BaseModel):
 
 
 class RegisterDeviceRequest(BaseModel):
-    device_id: str = Field(description="Unique device identifier")
-    device_name: str = Field(description="User-friendly device name", default="Unknown Device")
+    device_id: SingleLine(128) = Field(description="Unique device identifier")
+    device_name: SingleLine(100) = Field(description="User-friendly device name", default="Unknown Device")
 
 
 class TrustDeviceRequest(BaseModel):
@@ -94,7 +96,7 @@ async def list_devices(current_user: User = Depends(get_current_user)):
 
 @router.patch("/{device_id}", response_model=DeviceInfo)
 async def update_device(
-    device_id: str,
+    device_id: DeviceIdPath,
     payload: TrustDeviceRequest,
     current_user: User = Depends(get_current_user)
 ):
@@ -122,7 +124,7 @@ async def update_device(
 
 @router.delete("/{device_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def revoke_device(
-    device_id: str,
+    device_id: DeviceIdPath,
     current_user: User = Depends(get_current_user)
 ):
     """Revoke a device and all its active sessions."""

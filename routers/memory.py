@@ -4,7 +4,7 @@ from pydantic import BaseModel, Field
 from core.jwt_auth import get_current_user
 from core.security import validate_admin_key
 from memory.memory_manager import memory_manager
-from models.schemas import MerchantProfile
+from models.schemas import MerchantProfile, SingleLine
 from repositories.profile_repository import profile_repo
 
 # Merchant profiles are shared across every user, so reads need a signed-in
@@ -14,7 +14,7 @@ router = APIRouter(prefix="/memory", tags=["Memory Engine"], dependencies=[Depen
 _PUBLIC_PROFILE_EXCLUDE = {"aliases", "notes"}
 
 class MemoryUpdateRequest(BaseModel):
-    canonical_name: str = Field(..., min_length=1, max_length=200)
+    canonical_name: SingleLine(200)
     raw_text: str = Field(..., min_length=1, max_length=2000)
 
 @router.post(

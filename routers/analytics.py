@@ -33,7 +33,7 @@ def _mom_cache_key(current_user, **_) -> str:
     ttl_seconds=_ANALYTICS_CACHE_TTL_SECONDS,
 )
 async def get_category_patterns(
-    days: int = Query(30, description="Lookback window in days"),
+    days: int = Query(30, ge=1, le=3660, description="Lookback window in days"),
     current_user: User = Depends(get_current_user),
 ):
     end_date = datetime.now(UTC)
@@ -46,7 +46,7 @@ async def get_category_patterns(
     key_builder=lambda current_user, limit=5, **_: f"analytics:merchants:{current_user.id}:{limit}",
     ttl_seconds=_ANALYTICS_CACHE_TTL_SECONDS,
 )
-async def get_top_merchants(limit: int = 5, current_user: User = Depends(get_current_user)):
+async def get_top_merchants(limit: int = Query(5, ge=1, le=50), current_user: User = Depends(get_current_user)):
     return await spending_patterns.get_merchant_frequency(current_user.id, limit)
 
 @router.get("/subscriptions")
@@ -70,7 +70,10 @@ async def get_mom_trends(current_user: User = Depends(get_current_user)):
     return await trend_analyzer.calculate_mom_growth(current_user.id, now.month, now.year)
 
 @router.post("/anomaly/check", dependencies=[Depends(get_current_user)])
-async def check_anomaly(merchant: str, amount: float):
+async def check_anomaly(
+    merchant: str = Query(..., min_length=1, max_length=200),
+    amount: float = Query(..., allow_inf_nan=False),
+):
     """Real-time evaluation for the transaction ingestion pipeline. Not
     user-scoped (a merchant/amount pair is evaluated against that merchant's
     global behavioral profile, not any one user's history), but still needs

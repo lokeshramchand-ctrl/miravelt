@@ -642,6 +642,47 @@ def test_default_rate_limit_applies_per_account(client):
         limiter.reset()
 
 
+def test_resolve_treats_regex_syntax_as_plain_text(client, auth_headers):
+    """User text reaches a Mongo $regex; unescaped, "((((" is an invalid
+    pattern (500) and ".*" matches every alias."""
+    for text in ["((((((((((", "ZZZZ.*", "[[[[ ****"]:
+        res = client.post("/v1/resolve", json={"text": text}, headers=auth_headers)
+        assert res.status_code == 200, (text, res.text)
+        assert res.json()["is_resolved"] is False
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "kwargs"),
+    [
+        ("patch", "/users/me", {"json": {"full_name": "Eve\u202eevil"}}),
+        ("patch", "/users/me", {"json": {"full_name": "line\nbreak"}}),
+        ("patch", "/users/me", {"json": {"full_name": "   "}}),
+        ("post", "/devices", {"json": {"device_id": "x" * 129}}),
+        ("get", "/statements?sort_by=hashed_password", {}),
+        ("get", "/v1/analytics/patterns/merchants?limit=100000", {}),
+        ("post", "/v1/analytics/anomaly/check?merchant=Uber&amount=inf", {}),
+        ("post", "/v1/feedback/", {"json": {"transaction_id": "{\"$ne\": null}", "original_prediction": "A",
+                                             "corrected_category": "B", "confidence": 0.5}}),
+    ],
+)
+def test_invalid_input_is_rejected(client, auth_headers, method, path, kwargs):
+    assert getattr(client, method)(path, headers=auth_headers, **kwargs).status_code == 422
+
+
+def test_statement_transactions_reject_bad_dates(client, auth_headers):
+    res = client.get(f"/statements/{ObjectId()}/transactions?start_date=yesterday", headers=auth_headers)
+    assert res.status_code == 422  # was a 500 from datetime.fromisoformat
+
+
+def test_upload_filename_is_reduced_to_a_safe_basename():
+    from routers.statements import _safe_filename
+
+    assert _safe_filename("../../etc/passwd.pdf") == "passwd.pdf"
+    assert _safe_filename("C:\\Users\\me\\stmt\x00\n.pdf") == "stmt.pdf"
+    assert _safe_filename("/") == "statement.pdf"
+    assert len(_safe_filename("a" * 1000 + ".pdf")) == 255
+
+
 def test_https_enforcement_ignores_a_forged_forwarded_proto():
     """Only uvicorn may turn X-Forwarded-Proto into scope["scheme"] (and only
     for FORWARDED_ALLOW_IPS peers); a direct client sending it must not pass."""
@@ -1330,7 +1371,7 @@ def test_users_me_and_patch(client, auth_user):
 # fields at all (422 "Field required" for every one of them).
 MULTIPART_HEADERS = {"X-Miravelt-API-Key": VALID_API_KEY}
 
-def _publish_release(client, version_code, version_name="1.0.0", apk_bytes=b"fake-apk-bytes-for-testing", filename="app.apk"):
+def _publish_release(client, version_code, version_name="1.0.0", apk_bytes=b"PK\x03\x04fake-apk-bytes-for-testing", filename="app.apk"):
     files = {"apk": (filename, io.BytesIO(apk_bytes), "application/vnd.android.package-archive")}
     data = {"version_code": str(version_code), "version_name": version_name, "release_notes": "Test release"}
     return client.post(
@@ -1365,7 +1406,7 @@ def test_app_updates_publish_requires_admin_key(client, monkeypatch):
 def test_app_updates_publish_and_fetch_latest(client, monkeypatch):
     monkeypatch.setattr(settings, "ADMIN_API_KEY", "test-admin-key-for-app-updates")
     version_code = random.randint(100_000, 999_999)
-    apk_bytes = b"fake-apk-bytes-" + str(version_code).encode()
+    apk_bytes = b"PK\x03\x04fake-apk-bytes-" + str(version_code).encode()
     logger.info(f"Publishing release version_code={version_code} and verifying it's returned as latest.")
 
     publish_res = _publish_release(client, version_code, version_name="9.9.9", apk_bytes=apk_bytes)
@@ -1413,12 +1454,15 @@ def test_app_updates_rejects_non_apk_file(client, monkeypatch):
     logger.info("Testing POST /app/releases rejects a non-.apk filename.")
     response = _publish_release(client, random.randint(100_000, 999_999), filename="app.txt")
     assert response.status_code == 400
+    # Renaming a non-ZIP file to .apk isn't enough either.
+    renamed = _publish_release(client, random.randint(100_000, 999_999), apk_bytes=b"#!/bin/sh\nrm -rf /")
+    assert renamed.status_code == 400
     logger.info("Non-APK upload correctly rejected.")
 
 def test_app_updates_download_roundtrip(client, monkeypatch):
     monkeypatch.setattr(settings, "ADMIN_API_KEY", "test-admin-key-for-app-updates")
     version_code = random.randint(100_000, 999_999)
-    apk_bytes = os.urandom(4096)  # exercises real byte-for-byte GridFS streaming, not just a short literal
+    apk_bytes = b"PK\x03\x04" + os.urandom(4096)  # exercises real byte-for-byte GridFS streaming, not just a short literal
     logger.info(f"Testing the full publish -> download round-trip for version_code={version_code}.")
 
     publish_res = _publish_release(client, version_code, apk_bytes=apk_bytes)

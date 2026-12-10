@@ -66,7 +66,9 @@ class MerchantResolver:
                 continue # Skip short words like "LTD", "PVT", "INC"
 
             substring_match = await db.merchants.find_one({
-                "aliases": {"$regex": f"^{word}", "$options": "i"}
+                # Escaped: the word is user text, and regex syntax in it would
+                # change the query (or hang Mongo on a pathological pattern).
+                "aliases": {"$regex": f"^{re.escape(word)}", "$options": "i"}
             })
 
             if substring_match:

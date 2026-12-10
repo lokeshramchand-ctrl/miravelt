@@ -1,7 +1,28 @@
+import re
 from datetime import UTC, date, datetime
 from enum import Enum
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field, StringConstraints, field_validator
+
+_CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2066-\u2069]")
+
+
+def _single_line(v: str) -> str:
+    # Control and bidi-override characters have no place in a name or id;
+    # they forge log lines and make one string display as another.
+    if _CONTROL_CHARS.search(v):
+        raise ValueError("must not contain control characters")
+    return v
+
+
+def SingleLine(max_length: int):  # noqa: N802 - used like a type
+    """Trimmed, non-empty, length-bounded text with no control characters."""
+    return Annotated[
+        str,
+        StringConstraints(strip_whitespace=True, min_length=1, max_length=max_length),
+        AfterValidator(_single_line),
+    ]
 
 
 class CoreModel(BaseModel):
@@ -80,7 +101,7 @@ class UpdateUserRequest(BaseModel):
     reverification flow (confirm the new address, re-check the uniqueness
     index) than a simple profile PATCH, and isn't required by anything this
     API needs to support yet."""
-    full_name: str | None = Field(default=None, min_length=1, max_length=200)
+    full_name: SingleLine(200) | None = None
 
 
 class RegisterRequest(BaseModel):
@@ -98,12 +119,12 @@ class RegisterRequest(BaseModel):
 class LoginRequest(BaseModel):
     email: EmailStr
     password: str = Field(..., min_length=1, max_length=128)
-    device_id: str | None = Field(default=None, description="Unique device identifier for device tracking")
-    device_name: str | None = Field(default=None, description="User-friendly device name")
-    user_agent: str | None = Field(default=None, description="Device user agent string")
-    attestation_token: str | None = Field(default=None, description="Play Integrity / App Attest token")
-    attestation_type: str | None = Field(default=None, description="'play_integrity' or 'app_attest'")
-    attestation_nonce: str | None = Field(default=None, description="Nonce used for attestation")
+    device_id: SingleLine(128) | None = Field(default=None, description="Unique device identifier for device tracking")
+    device_name: SingleLine(100) | None = Field(default=None, description="User-friendly device name")
+    user_agent: SingleLine(512) | None = Field(default=None, description="Device user agent string")
+    attestation_token: str | None = Field(default=None, max_length=16384, description="Play Integrity / App Attest token")
+    attestation_type: Literal["play_integrity", "app_attest"] | None = Field(default=None)
+    attestation_nonce: str | None = Field(default=None, max_length=512, description="Nonce used for attestation")
 
     @field_validator("email")
     @classmethod

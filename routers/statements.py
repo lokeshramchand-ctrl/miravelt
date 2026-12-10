@@ -1,6 +1,9 @@
 import asyncio
 import logging
+import re
 from datetime import datetime
+from pathlib import PurePosixPath
+from typing import Literal
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile, status
 
@@ -39,6 +42,13 @@ from tasks import statement_tasks
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/statements", tags=["Statements"])
+
+
+def _safe_filename(name: str) -> str:
+    """The client-supplied name is stored and shown back: keep only its last
+    path segment, drop control characters, and cap the length."""
+    base = PurePosixPath(name.replace("\\", "/")).name
+    return re.sub(r"[\x00-\x1f\x7f]", "", base)[:255] or "statement.pdf"
 
 
 async def _get_owned_statement(statement_id: str, current_user: User) -> Statement:
@@ -92,7 +102,7 @@ def _inspect_statement_pdf(raw_bytes: bytes, password: str | None):
 async def upload_statement(
     request: Request,
     file: UploadFile = File(..., description="A Google Pay 'Transaction statement' PDF"),
-    password: str | None = Form(None, description="PDF password, if the statement is password-protected"),
+    password: str | None = Form(None, max_length=256, description="PDF password, if the statement is password-protected"),
     keep_original_pdf: bool = Form(
         True,
         description="Store the uploaded PDF alongside the parsed data. False keeps only the extracted transactions.",
@@ -108,13 +118,14 @@ async def upload_statement(
     if not file.filename or not file.filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="File must be a PDF.")
 
+    filename = _safe_filename(file.filename)
     raw_bytes = await file.read()
 
     try:
         validate_pdf_upload(
             raw_bytes,
             content_type=file.content_type,
-            filename=file.filename,
+            filename=filename,
             max_size=settings.MAX_STATEMENT_PDF_BYTES,
         )
     except PDFValidationError as e:
@@ -134,12 +145,12 @@ async def upload_statement(
     except (CorruptedPDFError, PasswordRequiredError, IncorrectPasswordError, UnsupportedStatementError) as e:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(e)) from e
 
-    gridfs_file_id = await statement_repo.store_pdf(raw_bytes, file.filename) if keep_original_pdf else None
+    gridfs_file_id = await statement_repo.store_pdf(raw_bytes, filename) if keep_original_pdf else None
 
     statement = await statement_repo.create(
         Statement(
             user_id=current_user.id,
-            original_filename=file.filename,
+            original_filename=filename,
             file_size_bytes=len(raw_bytes),
             page_count=page_count,
             pdf_metadata=pdf_metadata or None,
@@ -181,7 +192,7 @@ async def upload_statement(
 async def list_statements(
     pagination: PaginationParams = Depends(),
     processing_status: StatementStatus | None = Query(None),
-    sort_by: str = Query("uploaded_at"),
+    sort_by: Literal["uploaded_at", "period_start", "period_end", "transaction_count"] = Query("uploaded_at"),
     sort_order: str = Query("desc", pattern="^(asc|desc)$"),
     current_user: User = Depends(get_current_user),
 ):
@@ -237,19 +248,16 @@ async def mark_statement_viewed(statement_id: str, current_user: User = Depends(
 async def list_statement_transactions(
     statement_id: str,
     pagination: PaginationParams = Depends(),
-    category: str | None = Query(None),
+    category: str | None = Query(None, max_length=100),
     transaction_type: TransactionType | None = Query(None),
-    merchant: str | None = Query(None, description="Case-insensitive substring match"),
-    start_date: str | None = Query(None, description="ISO 8601 date, inclusive"),
-    end_date: str | None = Query(None, description="ISO 8601 date, inclusive"),
-    sort_by: str = Query("timestamp"),
+    merchant: str | None = Query(None, max_length=100, description="Case-insensitive substring match"),
+    start_date: datetime | None = Query(None, description="ISO 8601 date, inclusive"),
+    end_date: datetime | None = Query(None, description="ISO 8601 date, inclusive"),
+    sort_by: Literal["timestamp", "amount", "merchant", "category"] = Query("timestamp"),
     sort_order: str = Query("desc", pattern="^(asc|desc)$"),
     current_user: User = Depends(get_current_user),
 ):
     statement = await _get_owned_statement(statement_id, current_user)
-
-    parsed_start = datetime.fromisoformat(start_date) if start_date else None
-    parsed_end = datetime.fromisoformat(end_date) if end_date else None
 
     items, total = await transaction_repo.list_for_statement(
         statement.id,
@@ -259,8 +267,8 @@ async def list_statement_transactions(
         category=category,
         transaction_type=transaction_type,
         merchant=merchant,
-        start_date=parsed_start,
-        end_date=parsed_end,
+        start_date=start_date,
+        end_date=end_date,
         sort_by=sort_by,
         sort_order=resolve_sort_order(sort_order),
     )
