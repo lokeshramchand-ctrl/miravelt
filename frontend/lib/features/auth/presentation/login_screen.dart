@@ -25,8 +25,8 @@ class LoginScreen extends ConsumerStatefulWidget {
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
-  late final _emailController = TextEditingController(text: kDebugMode ? AppConfig.devEmail : null);
-  late final _passwordController = TextEditingController(text: kDebugMode ? AppConfig.devPassword : null);
+  late final _emailController = TextEditingController(text: kDebugMode && AppConfig.devEmail.isNotEmpty ? AppConfig.devEmail : null);
+  late final _passwordController = TextEditingController(text: kDebugMode && AppConfig.devPassword.isNotEmpty ? AppConfig.devPassword : null);
   bool _obscure = true;
 
   @override

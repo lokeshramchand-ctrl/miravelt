@@ -41,3 +41,5 @@ docker-compose_production.yaml
 # with "error from sender: context canceled".
 frontend/
 admin-dashboard/
+# Its .next/ build output carries Next-generated preview/encryption keys.
+landing-page/

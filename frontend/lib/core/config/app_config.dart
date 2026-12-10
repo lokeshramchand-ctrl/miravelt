@@ -14,9 +14,9 @@ abstract final class AppConfig {
   /// surfaced in Developer settings so a keyless release build is obvious.
   static const String placeholderApiKey = 'miravelt_test_key_123'; // gitleaks:allow - public test placeholder, not a credential
 
-  /// Pre-fills the login form with a seeded local test account
-  /// (lo@gmail.com) so sign-in during development is one tap. Debug-only:
-  /// kDebugMode is compiled out of release builds, so this never ships.
-  static const String devEmail = 'lo@gmail.com';
-  static const String devPassword = '123456789';
+  /// Pre-fills the login form in debug builds so sign-in during development
+  /// is one tap. Passed at run time, never committed:
+  /// flutter run --dart-define=DEV_EMAIL=... --dart-define=DEV_PASSWORD=...
+  static const String devEmail = String.fromEnvironment('DEV_EMAIL');
+  static const String devPassword = String.fromEnvironment('DEV_PASSWORD');
 }
