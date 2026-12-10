@@ -14,6 +14,7 @@ import '../../../shared/widgets/regularity_strip.dart';
 import '../../../shared/widgets/screen_back_header.dart';
 import '../../statements/domain/statement_analytics.dart';
 import '../../statements/presentation/period_providers.dart';
+import '../../../core/theme/motion.dart';
 
 class RecurringScreen extends ConsumerWidget {
   const RecurringScreen({super.key});
@@ -166,7 +167,7 @@ class _SubscriptionCard extends StatelessWidget {
     );
 
     return card
-        .animate(delay: entranceDelayMs.ms)
+        .animateIn(context, delay: entranceDelayMs.ms)
         .fadeIn(duration: 240.ms)
         .moveY(begin: 6, end: 0, duration: 240.ms, curve: Curves.easeOut);
   }

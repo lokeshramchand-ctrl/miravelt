@@ -141,16 +141,14 @@ class _SignalsScreenState extends ConsumerState<SignalsScreen> {
                 return Column(
                   children: [
                     for (var i = 0; i < filtered.length; i++)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: SignalCard(
-                          kind: filtered[i].severity.signalKind,
-                          subtype: filtered[i].type,
-                          body: filtered[i].message,
-                          entranceDelayMs: i * 60,
-                          ctaLabel: filtered[i].type.toUpperCase().contains('RECUR') ? 'Open' : null,
-                          onCta: filtered[i].type.toUpperCase().contains('RECUR') ? () => context.push('/recurring') : null,
-                        ),
+                      SignalCard(
+                        divider: i > 0,
+                        kind: filtered[i].severity.signalKind,
+                        subtype: filtered[i].type,
+                        body: filtered[i].message,
+                        entranceDelayMs: i * 60,
+                        ctaLabel: filtered[i].type.toUpperCase().contains('RECUR') ? 'Open' : null,
+                        onCta: filtered[i].type.toUpperCase().contains('RECUR') ? () => context.push('/recurring') : null,
                       ),
                   ],
                 );

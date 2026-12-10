@@ -14,7 +14,6 @@ import '../../../core/theme/app_typography.dart';
 import '../../../shared/widgets/user_avatar.dart';
 import '../../../shared/widgets/screen_back_header.dart';
 import '../../../shared/widgets/app_buttons.dart';
-import '../../../shared/widgets/stat_tile.dart';
 import '../../../shared/widgets/toggle_row.dart';
 import '../../auth/domain/user.dart';
 import '../../auth/presentation/auth_controller.dart';
@@ -76,18 +75,21 @@ class ProfileScreen extends ConsumerWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 24),
-            // IntrinsicHeight + stretch: a label that wraps on a narrow phone
-            // still leaves the three tiles one even row.
-            IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+            const SizedBox(height: 20),
+            // One sentence rather than three equal stat tiles.
+            Text.rich(
+              TextSpan(
+                style: AppTypography.body.copyWith(color: AppColors.textMuted),
                 children: [
-                  Expanded(child: StatTile(label: 'Periods', value: '${periods.length}')),
-                  const SizedBox(width: 10),
-                  Expanded(child: StatTile(label: 'Transactions', value: '$totalTxns')),
-                  const SizedBox(width: 10),
-                  Expanded(child: StatTile(label: 'Completed', value: '${completed.length}')),
+                  _stat('${periods.length}'),
+                  TextSpan(text: periods.length == 1 ? ' period  ·  ' : ' periods  ·  '),
+                  _stat('$totalTxns'),
+                  const TextSpan(text: ' transactions analysed'),
+                  if (completed.length != periods.length) ...[
+                    const TextSpan(text: '  ·  '),
+                    _stat('${periods.length - completed.length}'),
+                    const TextSpan(text: ' in progress'),
+                  ],
                 ],
               ),
             ),
@@ -299,6 +301,8 @@ class ProfileScreen extends ConsumerWidget {
     if (context.mounted) context.go('/login');
   }
 }
+
+TextSpan _stat(String value) => TextSpan(text: value, style: AppTypography.amount.copyWith(color: AppColors.text));
 
 class _SectionLabel extends StatelessWidget {
   const _SectionLabel(this.text);

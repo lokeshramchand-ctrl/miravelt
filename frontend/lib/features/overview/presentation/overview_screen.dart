@@ -318,7 +318,7 @@ class _SignalsPreview extends ConsumerWidget {
           label: 'Signals',
           trailing: TextActionLink(label: 'See all', onPressed: () => context.go('/shell/signals')),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 4),
         insightsAsync.when(
           loading: () => const Column(children: [SkeletonBox(width: double.infinity, height: 74, radius: 16), SizedBox(height: 12), SkeletonBox(width: double.infinity, height: 74, radius: 16)]),
           error: (e, _) => Text('Could not load signals. Pull down to try again.', style: AppTypography.body.copyWith(color: AppColors.textMuted)),
@@ -335,8 +335,8 @@ class _SignalsPreview extends ConsumerWidget {
                     subtype: preview[i].type,
                     body: preview[i].message,
                     entranceDelayMs: i * 60,
+                    divider: i > 0,
                   ),
-                  if (i != preview.length - 1) const SizedBox(height: 12),
                 ],
               ],
             );

@@ -21,7 +21,8 @@ abstract final class AppShadows {
       ]);
 
   static List<BoxShadow> get floatingNav => _ifLight([
-        BoxShadow(color: AppColors.shadow.withValues(alpha: 0.08), offset: const Offset(0, -1), blurRadius: 0),
+        BoxShadow(color: AppColors.shadow.withValues(alpha: 0.06), offset: const Offset(0, 2), blurRadius: 4),
+        BoxShadow(color: AppColors.shadow.withValues(alpha: 0.14), offset: const Offset(0, 16), blurRadius: 32, spreadRadius: -12),
       ]);
 
   static const List<BoxShadow> none = [];

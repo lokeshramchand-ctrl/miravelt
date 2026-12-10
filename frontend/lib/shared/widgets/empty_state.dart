@@ -4,6 +4,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_typography.dart';
+import '../../core/theme/motion.dart';
 
 /// A centered icon + title + optional subtitle/CTA, used whenever a list or
 /// section has no data to show (as opposed to still loading, or errored).
@@ -48,6 +49,6 @@ class EmptyState extends StatelessWidget {
           ],
         ),
       ),
-    ).animate().fadeIn(duration: 280.ms).moveY(begin: 8, end: 0, duration: 280.ms, curve: Curves.easeOut);
+    ).animateIn(context).fadeIn(duration: 280.ms).moveY(begin: 8, end: 0, duration: 280.ms, curve: Curves.easeOut);
   }
 }

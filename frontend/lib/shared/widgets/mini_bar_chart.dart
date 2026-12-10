@@ -4,6 +4,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_typography.dart';
+import '../../core/theme/motion.dart';
 
 class MiniBarChartEntry {
   const MiniBarChartEntry({required this.label, required this.heightFraction, this.highlighted = false, this.tooltip});
@@ -60,7 +61,7 @@ class MiniBarChart extends StatelessWidget {
                                 color: entry.highlighted ? AppColors.accent : AppColors.surface3,
                                 borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
                               ),
-                            ).animate().scaleY(begin: 0, end: 1, alignment: Alignment.bottomCenter, duration: 420.ms, curve: const Cubic(0.2, 0.8, 0.2, 1)),
+                            ).animateIn(context).scaleY(begin: 0, end: 1, alignment: Alignment.bottomCenter, duration: 420.ms, curve: const Cubic(0.2, 0.8, 0.2, 1)),
                           ),
                         ),
                       ],

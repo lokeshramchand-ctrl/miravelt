@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:shimmer/shimmer.dart';
 
+import '../../core/theme/motion.dart';
+
 import '../../core/theme/app_colors.dart';
 
 /// A shimmering placeholder block, matching the design's `vshimmer` sweep
@@ -21,6 +23,7 @@ class SkeletonBox extends StatelessWidget {
       baseColor: base,
       highlightColor: highlight,
       period: const Duration(milliseconds: 1400),
+      enabled: !reduceMotion(context),
       child: Container(
         width: width,
         height: height,

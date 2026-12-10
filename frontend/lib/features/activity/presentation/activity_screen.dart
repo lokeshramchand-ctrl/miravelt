@@ -18,6 +18,7 @@ import '../../statements/domain/transaction.dart';
 import '../../statements/presentation/period_providers.dart';
 import 'activity_controller.dart';
 import 'transaction_sheet.dart';
+import '../../../core/theme/motion.dart';
 
 class ActivityScreen extends ConsumerStatefulWidget {
   const ActivityScreen({super.key});
@@ -94,7 +95,7 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Padding(
-                              padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
+                              padding: const EdgeInsets.fromLTRB(0, 22, 0, 4),
                               child: Row(
                                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 children: [
@@ -106,36 +107,25 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
                                 ],
                               ),
                             ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: AppColors.surface,
-                                border: Border.all(color: AppColors.hairline),
-                                borderRadius: BorderRadius.circular(AppRadius.card),
+                            // A plain hairline-divided list - the day header groups it, no box needed.
+                            for (final (i, txn) in group.transactions.indexed) ...[
+                              if (i > 0) Divider(height: 1, indent: 56, color: AppColors.hairline),
+                              MiraveltListRow(
+                                avatarInitials: (txn.merchant?.isNotEmpty ?? false) ? txn.merchant![0].toUpperCase() : '?',
+                                avatarTint: AppColors.forCategory(txn.category ?? '').withValues(alpha: AppColors.isDark ? 0.2 : 0.12),
+                                avatarInk: AppColors.forCategory(txn.category ?? ''),
+                                title: txn.merchant ?? 'Unknown merchant',
+                                subtitle: '${formatTime12h(txn.timestamp)} · ${txn.category ?? 'Uncategorized'}',
+                                trailingAmount: '${txn.transactionType == TransactionType.debit ? '−' : '+'}${formatCurrency(txn.amount.abs())}',
+                                trailingAmountColor: txn.transactionType == TransactionType.credit ? AppColors.accentDim : null,
+                                badgeLabel: txn.status != TransactionStatus.success ? txn.status.name.toUpperCase() : null,
+                                onTap: () => showTransactionSheet(context, txn),
                               ),
-                              child: Column(
-                                children: [
-                                  for (final (i, txn) in group.transactions.indexed) ...[
-                                    if (i > 0) Divider(height: 1, color: AppColors.hairline),
-                                    MiraveltListRow(
-                                      avatarInitials: (txn.merchant?.isNotEmpty ?? false) ? txn.merchant![0].toUpperCase() : '?',
-                                      avatarTint: AppColors.forCategory(txn.category ?? '').withValues(alpha: AppColors.isDark ? 0.2 : 0.12),
-                                      avatarInk: AppColors.forCategory(txn.category ?? ''),
-                                      title: txn.merchant ?? 'Unknown merchant',
-                                      subtitle: '${formatTime12h(txn.timestamp)} · ${txn.category ?? 'Uncategorized'}',
-                                      trailingAmount: '${txn.transactionType == TransactionType.debit ? '−' : '+'}${formatCurrency(txn.amount.abs())}',
-                                      trailingAmountColor: txn.transactionType == TransactionType.credit ? AppColors.accentDim : null,
-                                      badgeLabel: txn.status != TransactionStatus.success ? txn.status.name.toUpperCase() : null,
-                                      onTap: () => showTransactionSheet(context, txn),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ),
+                            ],
                           ],
                         );
                         return column
-                            .animate(delay: (index.clamp(0, 6) * 40).ms)
+                            .animateIn(context, delay: (index.clamp(0, 6) * 40).ms)
                             .fadeIn(duration: 220.ms)
                             .moveY(begin: 6, end: 0, duration: 220.ms, curve: Curves.easeOut);
                       },

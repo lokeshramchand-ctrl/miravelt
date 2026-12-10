@@ -6,6 +6,7 @@ import 'category_icon.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_typography.dart';
+import '../../core/theme/motion.dart';
 
 /// A ranked category row: icon tile, name + amount, a bar sized relative to
 /// the largest category, then share of spending and the optional trend.
@@ -63,7 +64,7 @@ class CategoryBarRow extends StatelessWidget {
                       child: FractionallySizedBox(
                         widthFactor: relativeWidthFraction.clamp(0, 1),
                         child: Container(color: color)
-                            .animate()
+                            .animateIn(context)
                             .scaleX(begin: 0, end: 1, alignment: Alignment.centerLeft, duration: 420.ms, curve: const Cubic(0.2, 0.8, 0.2, 1)),
                       ),
                     ),

@@ -48,6 +48,9 @@ class _AppShellState extends ConsumerState<AppShell> {
 
     return Scaffold(
       backgroundColor: AppColors.bg,
+      // The bar floats over the content; extendBody hands its height to the
+      // tabs as MediaQuery.padding.bottom so their scroll padding clears it.
+      extendBody: true,
       body: widget.navigationShell,
       bottomNavigationBar: BottomTabBar(
         tabs: _tabs,

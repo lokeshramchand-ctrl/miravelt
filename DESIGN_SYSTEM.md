@@ -14,6 +14,10 @@ preview: `flutter run -d chrome -t tool/preview_main.dart` (canned sample data; 
 
 ## 1. Principles
 
+- **Boxes only where they mean something.** The Overview summary card is the one boxed hero;
+  lists (signals, transactions) are hairline-divided rows, not stacks of cards. No rows of equal
+  stat tiles or icon-tile feature cards.
+
 - **One theme at a time, applied everywhere.** Light and Dark are full palettes; the Theme setting
   (Light / Dark / Auto) recolours every screen. There are no fixed dark islands in a light screen.
 - **Numbers are the product.** Amounts use Space Grotesk with tabular figures so columns of money
@@ -94,7 +98,8 @@ Formatting helpers live in `lib/core/utils/formatters.dart` (`formatCurrency`,
 
 - **Spacing - `AppSpacing`:** `xs 4 · sm 8 · smd 12 · md 16 · gutter 20 · lg 28 · xl 36`, plus
   `section 32` between a screen's top-level sections. The screen side gutter is always `gutter`.
-  Tab bodies end with `navClearance` (32) - the tab bar is docked, so this is breathing room.
+  Tab bodies end with `navClearance` (24) plus `MediaQuery.padding.bottom`, which carries the
+  floating tab bar's height (the shell uses `Scaffold(extendBody: true)`).
 - **Radius - `AppRadius`:** `chip 10 · field 14 (fields, icon tiles) · button 16 · card 22 ·
   sheet 28` (top corners only) `· pill` (filter chips, segmented control, period pill).
   Tighter on inner elements, softer on containers.
@@ -108,16 +113,16 @@ Formatting helpers live in `lib/core/utils/formatters.dart` (`formatCurrency`,
 |---|---|---|
 | `PrimaryPillButton` / `SecondaryPillButton` | Filled accent button (54px) / outlined button (52px), 16px radius | `loading:` shows a spinner and blocks taps; pressed/focused states draw an overlay (ink splashes are off) |
 | `TextActionLink` | Text link in a 44px hit area | "See all", "Change", "Open →" |
-| `BottomTabBar` | Docked 3-tab bar: icon + label on every tab, filled icon on an accent-tint pill when active | Exactly three tabs. Profile is reached from the avatar, never a tab |
+| `BottomTabBar` | Floating pill (64px) inset 20px from the edges; one accent-tint indicator slides under the active tab; icon + label on every tab | Exactly three tabs. Profile is reached from the avatar, never a tab |
 | `ChoicePill` | Filter chip, 40px, selected = filled with `text` colour | Optional `trailingIcon` for pickers/sorts. Signals and Activity filters |
 | `PeriodPill` | Header period selector (dot + label + caret) | Opens the period switcher sheet |
-| `SignalCard` | Insight card: kind icon tile, "Watch · Category spike", message, optional evidence/action | `SignalCard.humanize` turns backend types into labels |
+| `SignalCard` | One insight in a hairline-divided list - no box: kind glyph + "Watch · Category spike", the message in `bodyLarge`, optional evidence/action | Pass `divider: i > 0`. `SignalCard.humanize` turns backend types into labels |
 | `CategoryBarRow` | Icon tile + name + amount, bar relative to the largest category, "31% of spending · ↑ 12% vs last period" | Spending views pass `StatementAnalytics.spendingBreakdown` (Income excluded) |
 | `CategoryIconTile` / `categoryIcon` | Rounded-square category glyph on a tint of its hue | |
-| `MiraveltListRow` | Avatar + two lines + trailing amount + optional badge | Activity groups rows per day inside a `surface` card |
+| `MiraveltListRow` | Avatar + two lines + trailing amount + optional badge | Activity lists rows under each day header, separated by inset hairlines - no card |
 | `AvatarChip` / `UserAvatar` | Initials avatar / the user's bundled illustration | `UserAvatar` picks one of `assets/avatars/` from a hash of the user id |
 | `DeltaChip`, `MicroBadge` | Tinted chip with a direction glyph / small square-cornered tag | |
-| `StatTile` | Caption label + `amountMedium` value | Put rows of tiles in `IntrinsicHeight` so wrapped labels don't make them uneven |
+| `StatTile` | Caption label + `amountMedium` value | Currently unused - Profile states its counts as one sentence. Avoid rows of equal stat tiles |
 | `SectionHeader` | `headline` section title + optional trailing action or note | Marked as a semantic header |
 | `ToggleRow` | Settings row with a switch | Every toggle must change real behaviour - no decorative switches |
 | `MiraveltSegmentedControl` | Pill segmented control, 40px segments (Theme, API server) | Defined in `toggle_row.dart` |
@@ -140,9 +145,12 @@ chip's arrow follows net flow itself and its colour says whether that is good (a
 
 ## 7. Motion
 
-Implemented with `flutter_animate` and custom painters: signal cards rise 6px and fade in (240ms,
-60ms stagger), bars grow from the baseline (420ms), tab pills and chips animate their fill
-(180–200ms), skeletons shimmer on a 1.4s loop. Android page transitions use
+Implemented with `flutter_animate` and custom painters: signals rise 6px and fade in (240ms,
+60ms stagger), bars grow from the baseline (420ms), the tab indicator slides (260ms), chips animate
+their fill (180ms), skeletons shimmer on a 1.4s loop. **Reduced motion is honoured:** start
+effects with `.animateIn(context)` (not `.animate()`) and size durations with
+`motionDuration(context, …)` (`core/theme/motion.dart`); with the OS setting on, effects land on
+their end state, loops and shimmer stop, and the upload bar drops its shine. Android page transitions use
 `FadeForwardsPageTransitionsBuilder`. Material ink splashes are off app-wide (`NoSplash`); pressed
 states come from button overlays instead.
 
@@ -157,6 +165,7 @@ states come from button overlays instead.
   "Edit name", "Show password"). Section titles are semantic headers; chips and segments expose
   `selected`.
 - Icons are Material Rounded glyphs - never emoji or text symbols (`✦`, `!`, `›`).
+- Respect the OS reduced-motion setting (§7).
 
 ## 9. Known gaps
 

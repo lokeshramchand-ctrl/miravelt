@@ -15,6 +15,7 @@ import '../../../shared/widgets/screen_back_header.dart';
 import '../../../shared/widgets/skeleton.dart';
 import '../../statements/domain/statement.dart';
 import '../../statements/presentation/period_providers.dart';
+import '../../../core/theme/motion.dart';
 
 class ManagePeriodsScreen extends ConsumerWidget {
   const ManagePeriodsScreen({super.key});
@@ -111,7 +112,7 @@ class _PeriodTileState extends ConsumerState<_PeriodTile> {
     );
 
     return card
-        .animate(delay: widget.entranceDelayMs.ms)
+        .animateIn(context, delay: widget.entranceDelayMs.ms)
         .fadeIn(duration: 220.ms)
         .moveY(begin: 6, end: 0, duration: 220.ms, curve: Curves.easeOut);
   }

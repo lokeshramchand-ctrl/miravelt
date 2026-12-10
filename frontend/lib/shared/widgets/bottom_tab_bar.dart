@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_shadows.dart';
 import '../../core/theme/app_typography.dart';
+import '../../core/theme/motion.dart';
 
 class NavTabSpec {
   const NavTabSpec({required this.label, required this.icon, required this.activeIcon});
@@ -10,8 +12,11 @@ class NavTabSpec {
   final IconData activeIcon;
 }
 
-/// The docked 3-tab bar (Overview / Signals / Activity). Every tab shows its
-/// icon and label; the active one gets a filled icon on an accent-tint pill.
+/// The 3-tab bar (Overview / Signals / Activity): a floating pill inset from
+/// the screen edges. One accent-tint indicator slides under the active tab;
+/// every tab keeps its icon and label. Mount it as `Scaffold.bottomNavigationBar`
+/// with `extendBody: true`, so screens get its height in
+/// `MediaQuery.padding.bottom` and scroll content clears it.
 class BottomTabBar extends StatelessWidget {
   const BottomTabBar({super.key, required this.tabs, required this.currentIndex, required this.onTap});
 
@@ -19,21 +24,51 @@ class BottomTabBar extends StatelessWidget {
   final int currentIndex;
   final ValueChanged<int> onTap;
 
+  static const double _height = 64;
+  static const double _inset = 6;
+
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        border: Border(top: BorderSide(color: AppColors.hairline)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: 68,
-          child: Row(
+    final slide = motionDuration(context, const Duration(milliseconds: 260));
+    return SafeArea(
+      top: false,
+      minimum: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: Container(
+          height: _height,
+          padding: const EdgeInsets.all(_inset),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            border: Border.all(color: AppColors.hairline),
+            borderRadius: BorderRadius.circular(_height / 2),
+            boxShadow: AppShadows.floatingNav,
+          ),
+          child: Stack(
             children: [
-              for (var i = 0; i < tabs.length; i++)
-                Expanded(child: _Tab(spec: tabs[i], selected: i == currentIndex, onTap: () => onTap(i))),
+              // One indicator pill that slides between tabs, rather than
+              // three that switch on and off.
+              AnimatedAlign(
+                duration: slide,
+                curve: Curves.easeOutCubic,
+                alignment: Alignment(tabs.length == 1 ? 0 : -1 + 2 * currentIndex / (tabs.length - 1), 0),
+                child: FractionallySizedBox(
+                  widthFactor: 1 / tabs.length,
+                  heightFactor: 1,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: AppColors.accentTint,
+                      borderRadius: BorderRadius.circular((_height - 2 * _inset) / 2),
+                    ),
+                  ),
+                ),
+              ),
+              Row(
+                children: [
+                  for (var i = 0; i < tabs.length; i++)
+                    Expanded(child: _Tab(spec: tabs[i], selected: i == currentIndex, onTap: () => onTap(i))),
+                ],
+              ),
             ],
           ),
         ),
@@ -50,33 +85,24 @@ class _Tab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final color = selected ? AppColors.accent : AppColors.textMuted;
     return Semantics(
       button: true,
       selected: selected,
       excludeSemantics: true,
       label: spec.label,
-      child: InkResponse(
+      child: InkWell(
         onTap: onTap,
-        containedInkWell: true,
-        highlightShape: BoxShape.rectangle,
+        borderRadius: BorderRadius.circular(100),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              curve: Curves.easeOut,
-              width: 60,
-              height: 32,
-              decoration: BoxDecoration(
-                color: selected ? AppColors.accentTint : Colors.transparent,
-                borderRadius: BorderRadius.circular(100),
-              ),
-              child: Icon(selected ? spec.activeIcon : spec.icon, size: 22, color: selected ? AppColors.accent : AppColors.textMuted),
-            ),
-            const SizedBox(height: 4),
+            Icon(selected ? spec.activeIcon : spec.icon, size: 22, color: color),
+            const SizedBox(height: 2),
             Text(
               spec.label,
-              style: AppTypography.captionStrong.copyWith(color: selected ? AppColors.text : AppColors.textMuted),
+              maxLines: 1,
+              style: AppTypography.captionStrong.copyWith(color: selected ? AppColors.text : AppColors.textMuted, height: 1.2),
             ),
           ],
         ),

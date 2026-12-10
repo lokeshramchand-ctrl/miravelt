@@ -11,7 +11,7 @@ abstract final class AppSpacing {
   /// Space between top-level sections of a screen.
   static const double section = 32;
 
-  /// Bottom padding at the end of a tab body. The tab bar is docked, so this
-  /// is breathing room, not clearance for an overlay.
-  static const double navClearance = 32;
+  /// Space between a tab body's last item and the floating tab bar. The bar's
+  /// own height arrives separately as MediaQuery.padding.bottom.
+  static const double navClearance = 24;
 }
