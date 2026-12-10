@@ -1,399 +1,835 @@
 <div align="center">
 
-![Profile Picture](/assets/banner.png)
+![Miravelt](/assets/banner.png)
 
+**A financial analyst in your pocket.**
 
-**Transaction Intelligence Engine — turning noisy financial text into explainable, structured insight.**
+Miravelt turns a Google Pay statement PDF into a period-by-period picture of where your money went:
+named merchants, spending categories, recurring payments, unusual spend and plain-language signals.
+Every figure is computed from your own transactions; the language model may only explain what the
+data already shows.
 
-Miravelt ingests raw, messy transaction strings (UPI references, bank SMS, POS narrations) and turns them into canonical merchant identity, spend category, behavioral fingerprints, anomaly signals, and natural-language explanations — grounded in retrieved data, not guesswork.
+[![Python](https://img.shields.io/badge/python-3.12-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.140-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![Flutter](https://img.shields.io/badge/Flutter-mobile-02569B?logo=flutter&logoColor=white)](https://flutter.dev/)
+[![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white)](https://nextjs.org/)
+[![MongoDB](https://img.shields.io/badge/MongoDB-Motor-47A248?logo=mongodb&logoColor=white)](https://www.mongodb.com/)
+[![Celery](https://img.shields.io/badge/Celery-Redis-37814A?logo=celery&logoColor=white)](https://docs.celeryq.dev/)
 
-[![Python](https://img.shields.io/badge/python-3.12-blue?logo=python&logoColor=white)](https://www.python.org/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-async%20API-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
-[![MongoDB](https://img.shields.io/badge/MongoDB-Motor%20async-47A248?logo=mongodb&logoColor=white)](https://www.mongodb.com/)
-[![Milvus](https://img.shields.io/badge/Milvus-vector%20search-00A1EA)](https://milvus.io/)
-[![Docker](https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white)](https://www.docker.com/)
-[![Status](https://img.shields.io/badge/status-pre--production-orange)](./docs/16-known-issues-tech-debt.md)
-
-[Documentation](./docs/README.md) · [API Reference](./docs/api/README.md) · [Architecture](./docs/01-architecture.md) · [Known Issues](./docs/16-known-issues-tech-debt.md)
+[Documentation](./docs/README.md) · [Architecture](./ARCHITECTURE.md) · [Design system](./DESIGN_SYSTEM.md) · [Product](./PRD.md) · [Known issues](./docs/16-known-issues-tech-debt.md)
 
 </div>
 
 ---
 
-## Project Status
+## Contents
 
-> **Pre-production, stabilized and hardened.** Miravelt's architecture is genuinely ambitious — a 15-phase pipeline from ingestion through explainability. Every critical/high/medium defect previously tracked in [`docs/16-known-issues-tech-debt.md`](./docs/16-known-issues-tech-debt.md) has been fixed and verified. On top of that, a production-hardening/security pass closed real gaps: request-size limits, a concurrency race in the memory/trust engine, zero-to-real MongoDB indexes, a non-root multi-stage Docker build, CI with lint/test/dependency/secret/container scanning, and every known CVE in the pinned dependencies patched (verified via `pip-audit`). What remains open is genuine feature work requiring an infrastructure decision — a task queue for retraining, an ML observability platform — not bugs or hardening gaps.
+1. [What's in this repository](#whats-in-this-repository)
+2. [How it works](#how-it-works)
+3. [Low-level design](#low-level-design)
+   - [Backend layers](#31-backend-layers)
+   - [Domain model](#32-domain-model)
+   - [Data model (MongoDB)](#33-data-model-mongodb)
+   - [Statement processing](#34-statement-processing)
+   - [Authentication and sessions](#35-authentication-and-sessions)
+   - [Grounded explanations (RAG)](#36-grounded-explanations-rag)
+   - [State machines](#37-state-machines)
+   - [Background jobs](#38-background-jobs)
+   - [Mobile app](#39-mobile-app)
+   - [Admin dashboard](#310-admin-dashboard)
+   - [Deployment](#311-deployment)
+4. [Features](#features)
+5. [Tech stack](#tech-stack)
+6. [Repository layout](#repository-layout)
+7. [Getting started](#getting-started)
+8. [Testing and CI](#testing-and-ci)
+9. [API overview](#api-overview)
+10. [Security model](#security-model)
+11. [Known limitations](#known-limitations)
+12. [Contributing](#contributing)
+13. [License](#license)
 
 ---
 
-## Table of Contents
+## What's in this repository
 
-- [Overview](#overview)
-- [Architecture](#architecture)
-- [Features](#features)
-- [Tech Stack](#tech-stack)
-- [Folder Structure](#folder-structure)
-- [Getting Started](#getting-started)
-  - [Prerequisites](#prerequisites)
-  - [Installation](#installation)
-  - [Environment Variables](#environment-variables)
-  - [Running Locally](#running-locally)
-- [Development Workflow](#development-workflow)
-- [Testing](#testing)
-- [Deployment](#deployment)
-- [API Overview](#api-overview)
-- [Screenshots / API Preview](#screenshots--api-preview)
-- [Known Limitations](#known-limitations)
-- [Roadmap](#roadmap)
-- [Contributing](#contributing)
-- [License](#license)
+Three deployables share one backend contract:
 
----
+| Part | Path | What it is |
+|---|---|---|
+| **Backend** | repo root (`app.py`) | FastAPI service: auth, statement ingestion, categorisation, analytics, grounded explanations. MongoDB is the system of record; Redis + Celery run statement processing and scheduled pipelines; Milvus and Ollama power vector search and generation. |
+| **Mobile app** | [`frontend/`](./frontend) | Flutter client — the product surface end users touch. Light and dark themes, period-based Overview, Signals and Activity. |
+| **Admin dashboard** | [`admin-dashboard/`](./admin-dashboard) | Next.js backend-for-frontend for operators: users, jobs, statements, app releases. Holds every credential server-side. |
 
-## Overview
-
-Most transaction-categorization systems either rely on brittle string matching or hand the whole problem to a single opaque LLM call. Miravelt takes a different approach: a layered pipeline where each stage has a single, well-defined responsibility —
-
-- **Deterministic rules** handle the obvious cases fast and cheaply.
-- **A trust/memory state machine** means a merchant isn't treated as reliable the first time it's seen — trust is earned over repeated encounters.
-- **A confidence wall** actively rejects low-confidence or out-of-vocabulary predictions rather than letting a bad guess pollute analytics — *"Unknown" is treated as a valid, honest answer.*
-- **A grounded RAG layer** explains categorizations in natural language, but is architecturally forbidden from answering unless it has real retrieved data to point to.
-
-Miravelt is built as a single async FastAPI service backed by MongoDB (system of record) and Milvus (semantic vector search), with Ollama providing local/self-hosted embeddings and generation.
-
-## Architecture
+## How it works
 
 ```mermaid
 flowchart LR
-    Client([API Client]) -->|X-Miravelt-API-Key| API[FastAPI App]
-    API --> V1[/v1 — categorize, resolve, confidence/]
-    API --> MEM[/memory — trust state machine/]
-    API --> ANA[/v1/analytics — spend intelligence/]
-    API --> RAG[/v1/explain — grounded RAG/]
-    V1 --> Mongo[(MongoDB)]
-    MEM --> Mongo
-    ANA --> Mongo
-    RAG --> Mongo
-    RAG --> Milvus[(Milvus)]
-    RAG --> Ollama[[Ollama LLM]]
-    API --> Prom[/metrics — Prometheus/]
+    subgraph Clients
+        App["Flutter app"]
+        Admin["Admin dashboard<br/>(Next.js BFF)"]
+    end
+
+    subgraph Backend["FastAPI backend · N replicas"]
+        API["Routers<br/>auth · statements · jobs · analytics · explain"]
+    end
+
+    subgraph Async["Background processing"]
+        Redis[("Redis<br/>broker + cache")]
+        WS["Celery worker<br/>statements queue"]
+        WP["Celery worker<br/>pipelines queue"]
+        Beat["Celery beat<br/>(singleton)"]
+    end
+
+    subgraph Data["Data and models"]
+        Mongo[("MongoDB<br/>system of record + GridFS")]
+        Milvus[("Milvus<br/>vector search")]
+        Ollama[["Ollama<br/>embeddings + LLM"]]
+    end
+
+    App -- "API key + JWT" --> API
+    Admin -- "API key + admin key + JWT<br/>(server-side only)" --> API
+    API --> Mongo
+    API -- "enqueue" --> Redis
+    Redis --> WS
+    Redis --> WP
+    Beat -- "schedule" --> Redis
+    WS --> Mongo
+    WS --> Milvus
+    WS --> Ollama
+    WP --> Mongo
+    WP --> Milvus
+    API --> Milvus
+    API --> Ollama
 ```
 
-Miravelt's own code comments describe the system as a sequence of numbered **phases** — this isn't a documentation invention, it's how the codebase actually labels itself:
+A user adds a statement in the app. The API validates the PDF and returns `202` straight away;
+a Celery worker parses it, categorises every transaction, refreshes merchant profiles, writes
+embeddings, computes analytics and writes insights, while the app polls the job and shows
+progress. Everything after that — Overview, Signals, Activity, category drill-downs — reads the
+persisted results.
 
-| Phase | Capability | Status |
-|---|---|---|
-| 1–3 | Rule-based categorization + noisy-text merchant resolution | Working |
-| 4 | Memory / trust state machine (`EPHEMERAL → TEMPORARY → PERMANENT`) | Working |
-| 5 | Confidence wall (reject low-confidence predictions) | Working |
-| 6 | Behavioral feature extraction (amount, timing, frequency, periodicity) | Working; trigger via `POST /v1/pipelines/behavior/run-all` |
-| 7 | Embeddings + Milvus vector search | Working; trigger via `POST /v1/pipelines/embeddings/sync` |
-| 8 | UMAP + HDBSCAN clustering | Fixed; trigger via `POST /v1/pipelines/clustering/run` |
-| 9 | Baseline ML model benchmarking | Script-only, synthetic data (real-data training is scoped future work) |
-| 10 | Human feedback + active learning queue | Mounted at `POST /v1/feedback/`; retraining executor still pending (needs a task queue) |
-| 11 | LoRA fine-tuning (FinBERT) | Script-only, synthetic data (real-data training is scoped future work) |
-| 12 | Grounded RAG explainability | Working end-to-end |
-| 13 | Spend analytics (patterns, subscriptions, trends, anomalies) | Working |
-| 14 | Observability / drift monitoring | Stubbed — needs Evidently/MLflow integration (infra decision, not a bug) |
-| 15 | API key authentication + rate limiting | Working — key is enforced, rate limit is live on `/v1/categorize` |
+Three rules shape the design (the full reasoning is in [`ARCHITECTURE.md`](./ARCHITECTURE.md)):
 
-**Full architecture deep-dive, sequence diagrams, and per-folder/per-file references live in [`/docs`](./docs/README.md).**
+- **Grounded, never guessed.** `/v1/explain` refuses to call the LLM without retrieved context, and
+  statement insights fall back to deterministic text computed from the analytics if Ollama fails.
+- **"Unknown" is an honest answer.** Rules decide categories; each transaction stores how confident
+  that decision was (alias match, keyword match, no match, or a user correction).
+- **One home per responsibility.** Merchant resolution, the trust state machine, scheduling and
+  error responses each live in exactly one place.
+
+---
+
+## Low-level design
+
+### 3.1 Backend layers
+
+Routers stay thin: they parse input, call one domain function and return. Business rules live in
+engines and services; persistence goes through repositories.
+
+```mermaid
+flowchart TB
+    subgraph HTTP["HTTP layer"]
+        MW["Middleware<br/>HTTPS enforcement · request context · rate limit · body size"]
+        DEP["Dependencies<br/>validate_api_key · validate_admin_key · get_current_user"]
+        R["routers/*.py<br/>auth · users · devices · statements · jobs · v1 · analytics · rag · memory · pipelines · admin · app_updates"]
+    end
+
+    subgraph Domain["Domain layer"]
+        STM["statements/<br/>pdf_parser · statement_service"]
+        ENG["engines/<br/>rule_engine · confidence wall"]
+        RES["services/<br/>merchant_resolver"]
+        MEM["memory/<br/>state_machine · decay_engine"]
+        BEH["behaviour/ + features/<br/>amount · timing · periodicity"]
+        ANA["analytics/<br/>patterns · subscriptions · trends · anomalies"]
+        RAG["rag/<br/>retriever → context_builder → generator"]
+        INS["insights/<br/>statement_insights"]
+    end
+
+    subgraph Persistence["Persistence layer"]
+        REPO["repositories/<br/>users · refresh tokens · auth codes · statements · jobs · transactions · profiles · releases"]
+        VEC["milvus/ + embeddings/"]
+    end
+
+    MW --> DEP --> R
+    R --> STM & ENG & RES & ANA & RAG & MEM
+    STM --> ENG --> RES
+    STM --> BEH & INS & VEC
+    MEM --> REPO
+    STM & ANA & R --> REPO
+    RAG --> VEC
+    REPO --> M[("MongoDB")]
+    VEC --> V[("Milvus")]
+    RAG & INS & VEC --> O[["Ollama"]]
+```
+
+### 3.2 Domain model
+
+The persisted shapes in `models/schemas.py`. API responses use separate public models (for
+example `UserPublic`), so a field added to a stored document can never leak into a response by
+accident.
+
+```mermaid
+classDiagram
+    direction LR
+
+    class User {
+        +str id
+        +EmailStr email
+        +str hashed_password
+        +str full_name
+        +bool is_active
+        +UserRole role
+        +bool email_verified
+        +datetime password_changed_at
+        +DeviceSession[] devices
+        +to_public() UserPublic
+    }
+
+    class DeviceSession {
+        +str device_id
+        +str device_name
+        +datetime last_login
+        +bool attestation_verified
+        +str attestation_type
+    }
+
+    class Statement {
+        +str id
+        +str user_id
+        +str original_filename
+        +date period_start
+        +date period_end
+        +float declared_sent_amount
+        +float computed_sent_amount
+        +bool reconciliation_ok
+        +int transaction_count
+        +StatementStatus processing_status
+        +str current_job_id
+        +StatementAnalytics analytics
+        +InsightItem[] insights
+        +datetime first_viewed_at
+    }
+
+    class Job {
+        +str id
+        +str user_id
+        +JobType job_type
+        +str resource_id
+        +JobStatus status
+        +str stage
+        +int progress_percent
+        +str error_message
+    }
+
+    class Transaction {
+        +str id
+        +str user_id
+        +str statement_id
+        +str merchant
+        +str category
+        +float amount
+        +TransactionType transaction_type
+        +TransactionStatus status
+        +str reference_number
+        +float categorization_confidence
+        +datetime timestamp
+    }
+
+    class MerchantProfile {
+        +str canonical_name
+        +str[] aliases
+        +MemoryState memory_state
+        +int frequency
+        +datetime first_seen
+        +datetime last_seen
+        +str category
+    }
+
+    class Feedback {
+        +str transaction_id
+        +str prediction
+        +str corrected_category
+        +float confidence
+        +bool is_correction
+    }
+
+    class StatementAnalytics {
+        +float total_spend
+        +float total_income
+        +CategoryBreakdown[] category_breakdown
+        +TopMerchant[] top_merchants
+        +DailyTrend[] daily_trend
+        +RecurringPayment[] recurring_payments
+    }
+
+    User "1" *-- "0..*" DeviceSession : tracks
+    User "1" --> "0..*" Statement : uploads
+    Statement "1" *-- "0..1" StatementAnalytics : summarised by
+    Statement "1" --> "1..*" Job : processed by
+    Statement "1" --> "0..*" Transaction : contains
+    Transaction "0..*" --> "0..1" MerchantProfile : resolves to
+    Transaction "1" --> "0..*" Feedback : corrected by
+```
+
+### 3.3 Data model (MongoDB)
+
+Main collections and how they relate. Original PDFs (when the user keeps them) live in GridFS,
+referenced by `statements.gridfs_file_id`; refresh tokens and email codes are stored only as hashes.
+
+```mermaid
+erDiagram
+    USERS ||--o{ REFRESH_TOKENS : "holds sessions"
+    USERS ||--o{ AUTH_CODES : "verify / reset"
+    USERS ||--o{ STATEMENTS : uploads
+    STATEMENTS ||--o{ JOBS : "processed by"
+    STATEMENTS ||--o{ TRANSACTIONS : contains
+    TRANSACTIONS ||--o{ FEEDBACK : "corrected by"
+    MERCHANT_PROFILES ||--o{ BEHAVIOR_PATTERNS : "profiled as"
+    FEEDBACK }o--|| RETRAINING_QUEUE : "batched into"
+
+    USERS {
+        ObjectId _id PK
+        string email UK
+        string hashed_password "Argon2id"
+        string role "user | admin"
+        bool email_verified
+        date password_changed_at
+        array devices "embedded DeviceSession"
+    }
+    REFRESH_TOKENS {
+        ObjectId _id PK
+        string user_id FK
+        string token_hash UK "never the raw token"
+        date expires_at
+        date revoked_at "set on rotation or logout"
+        string device_id
+    }
+    AUTH_CODES {
+        string user_id FK
+        string purpose "verify_email | reset_password"
+        string code_hash
+        date expires_at
+    }
+    STATEMENTS {
+        ObjectId _id PK
+        string user_id FK
+        string gridfs_file_id "optional original PDF"
+        date period_start
+        date period_end
+        string processing_status
+        string current_job_id FK
+        object analytics
+        array insights
+    }
+    JOBS {
+        ObjectId _id PK
+        string user_id FK
+        string resource_id FK "statement id"
+        string status "QUEUED | RUNNING | COMPLETED | FAILED"
+        string stage
+        int progress_percent
+    }
+    TRANSACTIONS {
+        ObjectId _id PK
+        string user_id FK
+        string statement_id FK
+        string reference_number "UPI id, dedup key"
+        string merchant
+        string category
+        float amount
+        float categorization_confidence
+    }
+    MERCHANT_PROFILES {
+        string canonical_name UK
+        string memory_state
+        int frequency
+        date last_seen
+    }
+    BEHAVIOR_PATTERNS {
+        string merchant_name FK
+        object features "amount · timing · periodicity"
+    }
+    FEEDBACK {
+        string transaction_id FK
+        string prediction
+        string corrected_category
+        bool is_correction
+    }
+    RETRAINING_QUEUE {
+        string status "pending | processing"
+        int pending_corrections
+        int threshold
+    }
+```
+
+Supporting collections not drawn above: `app_releases` (+ a GridFS bucket for APKs),
+`audit_logs`, `request_nonces`, `merchants` and `categories`.
+
+### 3.4 Statement processing
+
+Upload returns quickly; the heavy work runs on a dedicated Celery queue so any number of API
+replicas can accept uploads safely.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as User
+    participant App as Flutter app
+    participant API as FastAPI
+    participant DB as MongoDB
+    participant Q as Redis (statements queue)
+    participant W as Celery worker
+    participant AI as Milvus + Ollama
+
+    U->>App: Pick a Google Pay PDF (and password, if encrypted)
+    App->>API: POST /statements/upload (multipart)
+    API->>API: Validate and decrypt on a worker thread
+    alt Not a valid statement
+        API-->>App: 422 with the reason
+    else Valid
+        API->>DB: Store PDF in GridFS (unless keep_original_pdf=false)
+        API->>DB: Insert Statement (PENDING) and Job (QUEUED)
+        API->>Q: process_statement_task.delay(statement_id, job_id)
+        API-->>App: 202 {statement_id, job_id}
+    end
+
+    loop Every 2 seconds until done
+        App->>API: GET /jobs/{job_id}
+        API-->>App: status, stage, progress_percent
+    end
+
+    Q->>W: Deliver task (acks_late)
+    W->>DB: Claim job QUEUED → RUNNING (atomic, skips redeliveries)
+    W->>W: Parse transactions
+    W->>W: Categorise: merchant alias → business keyword → Uncategorized (20%)
+    W->>DB: Persist transactions (40%)
+    W->>DB: Refresh merchant behaviour profiles (55%)
+    W->>AI: Embed and upsert vectors (70%)
+    W->>DB: Compute analytics (85%)
+    W->>AI: Generate insights, else computed fallback (95%)
+    W->>DB: Statement COMPLETED · Job COMPLETED (100%)
+
+    App->>API: GET /statements/{id}/analytics and /insights
+    API-->>App: Overview data
+```
+
+### 3.5 Authentication and sessions
+
+Two independent layers guard every route: the **API key** says "this is a real Miravelt client",
+the **JWT** says "this is that user". Operator routes also require the **admin key**.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant C as Client
+    participant A as /auth router
+    participant L as Rate limiter (Redis)
+    participant DB as MongoDB
+
+    C->>A: POST /auth/register {email, password}
+    A->>DB: Create user (Argon2id hash, email_verified=false)
+    A-->>C: 201 and a one-time code is emailed
+    C->>A: POST /auth/verify-email {email, code}
+    A->>DB: Check code hash and expiry, set email_verified
+
+    C->>A: POST /auth/login {email, password, device}
+    A->>L: Per-IP limit and per-account failure count
+    alt Locked out or too many attempts
+        A-->>C: 429
+    else Credentials and verified email OK
+        A->>DB: Store hash of new refresh token (+ device)
+        A-->>C: access token (15 min) + refresh token (30 days)
+    end
+
+    Note over C,A: Access token expires
+    C->>A: POST /auth/refresh {refresh_token}
+    A->>DB: Look up token hash
+    alt Token already revoked (reuse = likely theft)
+        A->>DB: Revoke every session for this user
+        A-->>C: 401
+    else Valid
+        A->>DB: Revoke presented token atomically (single use)
+        A->>DB: Store hash of the replacement
+        A-->>C: New token pair
+    end
+```
+
+A password reset sets `password_changed_at`, which invalidates every access token issued before
+it and revokes all refresh tokens, so other sessions end immediately rather than at expiry.
+
+### 3.6 Grounded explanations (RAG)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant App as Flutter app
+    participant API as POST /v1/explain
+    participant R as rag/retriever
+    participant O as Ollama
+    participant V as Milvus
+    participant DB as MongoDB
+    participant G as rag/generator
+
+    App->>API: transaction_text (+ optional question)
+    API->>R: retrieve(text)
+    R->>O: Embed the query
+    R->>V: Similar behaviour vectors
+    alt No matches
+        R-->>API: NO_CONTEXT_AVAILABLE
+        API-->>App: "No history to explain this yet" (the LLM is never called)
+    else Matches found
+        R->>DB: Merchant profile, behaviour pattern, recent feedback per match
+        R-->>API: Grounded context
+        API->>G: context_builder → XML-tagged prompt
+        G->>O: /api/generate
+        O-->>G: JSON answer
+        G-->>App: explanation + confidence
+    end
+```
+
+### 3.7 State machines
+
+**Merchant memory** (`memory/state_machine.py`, `memory/decay_engine.py`): trust is earned by
+repeated encounters, not granted on first sight.
+
+```mermaid
+stateDiagram-v2
+    [*] --> EPHEMERAL: first encounter
+    EPHEMERAL --> TEMPORARY: frequency ≥ 3
+    TEMPORARY --> PERMANENT: frequency ≥ 10
+    EPHEMERAL --> PERMANENT: frequency ≥ 10
+    EPHEMERAL --> ARCHIVED: inactive > 180 days
+    TEMPORARY --> ARCHIVED: inactive > 180 days
+    PERMANENT --> ARCHIVED: inactive > 180 days
+    ARCHIVED --> [*]
+```
+
+**Statement job** (`repositories/job_repository.py`, `tasks/statement_tasks.py`):
+
+```mermaid
+stateDiagram-v2
+    [*] --> QUEUED: upload accepted
+    QUEUED --> RUNNING: worker claims atomically
+    QUEUED --> FAILED: error before claim
+    RUNNING --> COMPLETED: all stages done
+    RUNNING --> FAILED: stage error
+    RUNNING --> FAILED: stale-job sweep (worker died)
+    COMPLETED --> [*]
+    FAILED --> [*]
+```
+
+### 3.8 Background jobs
+
+`tasks/celery_app.py` is the **only** scheduler. Beat must run as a single replica, or every job
+fires once per replica.
+
+| Task | Queue | Trigger | What it does |
+|---|---|---|---|
+| `process_statement_task` | `statements` | Upload | Full statement pipeline (§3.4) |
+| `sweep_stale_statement_jobs` | default | Beat | Fails RUNNING jobs whose worker died |
+| `run_behavior_profiling_all` | default | Beat · `POST /v1/pipelines/behavior/run-all` | Recompute merchant behaviour features |
+| `sync_embeddings` | default | Beat · `POST /v1/pipelines/embeddings/sync` | Embed behaviour patterns into Milvus |
+| `run_decay_sweep` | default | Beat · `POST /v1/pipelines/decay/sweep` | Archive merchants idle > 180 days |
+| `build_knowledge_graph` | default | Beat · `POST /v1/pipelines/graph/build` | Rebuild the NetworkX merchant graph |
+| `run_clustering` | default | Beat · `POST /v1/pipelines/clustering/run` | UMAP + HDBSCAN discovery |
+| `check_and_trigger_retraining` | default | Beat | Batch corrections in the retraining queue |
+
+Intervals are configurable through the `PIPELINE_*_INTERVAL_MINUTES` settings in `core/config.py`.
+
+### 3.9 Mobile app
+
+Feature-first Clean Architecture (`lib/features/<feature>/{data,domain,presentation}`) with classic
+Riverpod providers and `go_router`.
+
+```mermaid
+flowchart TB
+    subgraph Presentation["Presentation"]
+        Router["app_router.dart<br/>splash → login / onboarding / shell"]
+        Shell["AppShell<br/>floating tab bar"]
+        Screens["Overview · Signals · Activity<br/>Profile · Category · Recurring · Analysing"]
+    end
+
+    subgraph State["State (Riverpod)"]
+        Auth["authControllerProvider"]
+        Periods["periodsProvider<br/>(keyed on user id)"]
+        Current["currentPeriod / analytics / insights providers"]
+        Theme["themeModeProvider → AppColors palette"]
+    end
+
+    subgraph Data["Data"]
+        Repos["Repositories<br/>auth · statements · jobs · analytics · explain · feedback"]
+        Client["ApiClient (Dio)"]
+        Interceptor["AuthInterceptor<br/>API key + Bearer · single-flight refresh"]
+        Storage["TokenStorage<br/>(secure storage)"]
+    end
+
+    Router --> Shell --> Screens
+    Router -.->|redirects on| Auth & Periods
+    Screens --> Current --> Periods
+    Screens --> Theme
+    Auth & Periods & Current --> Repos --> Client --> Interceptor
+    Interceptor --> Storage
+    Interceptor -- "HTTPS" --> Backend[("FastAPI")]
+```
+
+The router holds on `/splash` while the stored session is checked, then picks Overview (has
+periods) or onboarding (none). A 401 triggers exactly one token refresh shared by all in-flight
+requests; if that fails, the session is cleared and the app returns to login. The UI follows
+[`DESIGN_SYSTEM.md`](./DESIGN_SYSTEM.md): one palette per theme, a semantic type scale,
+reduced-motion support, and 44 px minimum touch targets.
+
+### 3.10 Admin dashboard
+
+```mermaid
+flowchart LR
+    Browser["Operator's browser<br/>(httpOnly encrypted cookie only)"]
+    subgraph Next["Next.js server (BFF)"]
+        Proxy["proxy.ts<br/>refreshes token before expiry"]
+        DAL["dal.ts<br/>requireAdminSession()"]
+        SC["Server Components (reads)"]
+        SA["Server Actions (writes)"]
+        BE["backend.ts · server-only<br/>adds API key, admin key, Bearer JWT"]
+    end
+    Browser --> Proxy --> SC & SA
+    SC & SA --> DAL --> BE
+    BE -- "HTTPS" --> API["FastAPI /admin/*"]
+```
+
+The browser never sees `MIRAVELT_API_KEY`, the admin key or a raw JWT. Login is confirmed by
+calling an admin-only backend route, not by trusting the token's claims.
+
+### 3.11 Deployment
+
+```mermaid
+flowchart TB
+    Internet((Internet)) -- "HTTPS" --> Traefik["Traefik (Coolify)<br/>TLS termination"]
+    subgraph Host["Docker host · coolify network"]
+        Traefik --> APIc["miravelt-backend<br/>port bound to 127.0.0.1"]
+        APIc --> RedisC[("Redis")]
+        RedisC --> W1["celery-worker-statements"]
+        RedisC --> W2["celery-worker"]
+        BeatC["celery-beat · exactly 1"] --> RedisC
+    end
+    APIc & W1 & W2 --> MongoC[("MongoDB<br/>auth + TLS")]
+    APIc & W1 & W2 --> MilvusC[("Milvus")]
+    APIc & W1 --> OllamaC[["Ollama"]]
+```
+
+`docker-compose_local.yaml` runs the whole stack (MongoDB, Milvus with etcd + MinIO, Ollama,
+Redis, the API, both workers and beat) on one machine; `docker-compose_production.yaml` runs the
+API and workers behind Traefik. Operator steps live in
+[`HOMELAB_CHECKLIST.md`](./HOMELAB_CHECKLIST.md).
+
+---
 
 ## Features
 
-| Feature | Endpoint(s) | Status |
+| Area | What it does | Where |
 |---|---|---|
-| Deterministic merchant/category rule matching | `POST /v1/categorize` | Stable |
-| Noisy UPI/bank text → canonical merchant resolution | `POST /v1/resolve` | Stable |
-| Confidence-wall prediction gating | `POST /v1/confidence/evaluate` | Stable |
-| Merchant trust/memory state tracking | `POST /memory/update`, `GET /memory/profile/{name}`, `GET /memory/state/{name}` | Stable |
-| Spend breakdown by category & top merchants | `GET /v1/analytics/patterns/*` | Stable |
-| Subscription detection | `GET /v1/analytics/subscriptions` | Needs backfill — run `POST /v1/pipelines/behavior/run-all` first |
-| Real-time anomaly detection (z-score) | `POST /v1/analytics/anomaly/check` | Needs backfill — run `POST /v1/pipelines/behavior/run-all` first |
-| Month-over-month trend | `GET /v1/analytics/trends/mom` | Stable |
-| Human feedback + active learning queue | `POST /v1/feedback/` | Stable (retraining executor still pending — see Known Limitations) |
-| Batch pipelines (behavior, embeddings, decay, graph, clustering) | `POST /v1/pipelines/*` | Stable; manually triggered (no scheduler yet) |
-| Grounded, hallucination-resistant explanations | `POST /v1/explain` | Stable |
-| Health check & Prometheus metrics | `GET /health`, `GET /metrics` | Stable |
+| Statement ingestion | Google Pay PDF (including password-protected) → transactions, with reconciliation against the statement's own totals | `POST /statements/upload` |
+| Categorisation | Merchant aliases, then business keywords, else "Uncategorized"; confidence stored per transaction; user corrections feed back | `engines/`, `POST /v1/feedback/` |
+| Merchant resolution | Noisy UPI / bank text → canonical merchant | `POST /v1/resolve` |
+| Period analytics | Spend vs. income, category breakdown, top merchants, daily trend, recurring payments | `GET /statements/{id}/analytics` |
+| Signals | Watch / good-news / context insights, generated by Ollama or computed as a fallback | `GET /statements/{id}/insights` |
+| Spending patterns | Category and merchant patterns, subscriptions, month-over-month trend, anomaly check | `/v1/analytics/*` |
+| Explanations | Grounded "why is this in Food?" answers from your own history | `POST /v1/explain` |
+| Accounts | Email verification, password reset, device tracking, rotating refresh tokens | `/auth/*`, `/devices` |
+| Operations | User management, job and statement monitoring, APK release publishing | `/admin/*`, admin dashboard |
+| Observability | Liveness, readiness, Prometheus metrics, structured security events | `/live`, `/ready`, `/metrics` |
 
-Legend: **Stable** — working correctly and verified · **Needs backfill** — works, but depends on a manual step
-
-## Tech Stack
+## Tech stack
 
 | Layer | Technology |
 |---|---|
-| API Framework | [FastAPI](https://fastapi.tiangolo.com/) + [Uvicorn](https://www.uvicorn.org/) |
-| Primary Database | [MongoDB](https://www.mongodb.com/) via [Motor](https://motor.readthedocs.io/) (async) |
-| Vector Database | [Milvus](https://milvus.io/) via `pymilvus` |
-| LLM / Embeddings | [Ollama](https://ollama.com/) (self-hosted inference) |
-| Rate Limiting | [SlowAPI](https://github.com/laurentS/slowapi) |
-| Metrics | [prometheus-fastapi-instrumentator](https://github.com/trallnag/prometheus-fastapi-instrumentator) |
-| Classical ML | scikit-learn, LightGBM, XGBoost, SHAP |
-| Deep Learning | PyTorch, HuggingFace Transformers, PEFT (LoRA) |
-| Dimensionality Reduction / Clustering | UMAP, HDBSCAN |
-| Graph Modeling | NetworkX |
-| Configuration | Pydantic Settings (`.env`-driven) |
-| Containerization | Docker, Docker Compose |
-| Testing | pytest, FastAPI `TestClient` |
+| API | FastAPI, Uvicorn, Pydantic v2 |
+| Data | MongoDB (Motor, GridFS) |
+| Async work | Celery, Redis (broker, rate-limit store, cache) |
+| Vectors and LLM | Milvus (`pymilvus`), Ollama |
+| Auth | PyJWT, Argon2id, SlowAPI + `limits` |
+| ML | scikit-learn, UMAP, HDBSCAN, NetworkX (training scripts: PyTorch, Transformers, PEFT) |
+| Mobile | Flutter, Riverpod, go_router, Dio, flutter_secure_storage |
+| Admin | Next.js 16, React 19, iron-session |
+| Delivery | Docker (non-root, multi-stage), Docker Compose, Coolify + Traefik |
+| Quality | pytest, ruff, flutter analyze / test, gitleaks, pip-audit, Trivy |
 
-## Folder Structure
+## Repository layout
 
-```
-backend/
-├── app.py                    # FastAPI entry point, lifespan, router mounting
-├── core/                     # Config, security (auth), rate limiting, Ollama client
-├── database/                 # MongoDB + Milvus connection singletons
-├── models/                   # Shared Pydantic schemas & enums
-├── routers/                  # HTTP controllers (v1, memory, analytics, rag, observability)
-├── engines/                  # Rule engine (Phase 1-2) + confidence wall (Phase 5)
-├── services/                 # Noisy-text merchant resolver (Phase 3)
-├── memory/                   # Trust state machine + decay engine (Phase 4)
-├── repositories/             # Data-access layer for merchant profiles
-├── features/                 # Statistical feature extractors (Phase 6)
-├── behaviour/                # Behavior-profiling orchestrator (Phase 6)
-├── embeddings/                # Text → vector generation (Phase 7)
-├── milvus/                   # Vector store insert/search (Phase 7)
-├── clustering/                # UMAP + HDBSCAN discovery pipeline (Phase 8)
-├── training/                  # Baseline ML + LoRA fine-tuning pipelines (Phase 9, 11)
-├── evaluation/                 # Shared ML metrics (accuracy, F1, ECE, SHAP)
-├── feedback/                   # Human feedback + retraining queue (Phase 10)
-├── rag/                        # Grounded explainability pipeline (Phase 12)
-├── analytics/                  # Spend patterns, subscriptions, trends, anomalies (Phase 13)
-├── graphs/                     # Cross-collection knowledge graph (NetworkX)
-├── scripts/                    # Seed data, mock data, manual E2E smoke test
-├── docs/                       # Full documentation portal (architecture, API, per-file/folder deep dives)
-├── test_api.py                 # pytest suite
-├── merchant_aliases.json       # Static rule-engine lookup table
-├── Dockerfile
+```text
+.
+├── app.py                  # FastAPI entry point: lifespan, middleware, router mounting
+├── core/                   # Settings, API-key/admin-key/JWT auth, rate limiting, middleware, logging
+├── routers/                # Thin HTTP controllers
+├── statements/             # PDF parsing and the statement pipeline
+├── engines/  services/     # Rule-based categorisation, confidence wall, merchant resolution
+├── memory/                 # Merchant trust state machine and decay
+├── behaviour/  features/   # Behavioural feature extraction
+├── analytics/  insights/   # Spend analytics and statement insights
+├── rag/                    # Retriever → context builder → generator
+├── embeddings/  milvus/    # Vector generation and storage
+├── clustering/  graphs/    # UMAP + HDBSCAN, NetworkX knowledge graph
+├── feedback/               # Corrections and the retraining queue
+├── repositories/           # MongoDB data access
+├── tasks/                  # Celery app, statement tasks, scheduled pipelines
+├── database/               # MongoDB and Milvus connections
+├── models/                 # Pydantic schemas
+├── frontend/               # Flutter mobile app
+├── admin-dashboard/        # Next.js operator dashboard
+├── docs/                   # Full documentation set
+├── test_api.py             # Backend test suite (real MongoDB + Redis)
 ├── docker-compose_local.yaml
 └── docker-compose_production.yaml
 ```
 
-## Getting Started
+## Getting started
 
 ### Prerequisites
 
-- Python **3.12** (the `Dockerfile` is pinned to `python:3.12-slim`) — only needed if you plan to run the backend outside Docker
-- [Docker](https://www.docker.com/) & Docker Compose (recommended path)
+- Docker and Docker Compose (the easiest path: runs everything)
+- Python 3.12, if you run the API on the host
+- Flutter SDK `^3.12.1` for the mobile app
+- Node.js for the admin dashboard
 
-> **Note:** `docker-compose_local.yaml` provisions the **entire stack** — MongoDB, a full Milvus standalone deployment (etcd + minio + milvus), Ollama, and the backend itself — as containers on one Docker network. `docker compose -f docker-compose_local.yaml up --build` is enough on its own; nothing needs to be installed on the host beyond Docker. CPU-only Ollama inference works out of the box (slower); uncomment the `deploy.resources` GPU block in the compose file if you have the NVIDIA Container Toolkit set up.
-
-### Installation
-
-```bash
-git clone https://github.com/lokeshramchand-ctrl/backend.git miravelt
-cd miravelt
-
-python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
-```
-
-`requirements.txt` now lists this project's actual runtime dependencies (previously it only listed unrelated OS/`apt`-level packages):
+### 1. Backend
 
 ```bash
-pip install -r requirements.txt
+cp .env.example .env          # fill in MIRAVELT_API_KEY, JWT_SECRET_KEY, EMBED_MODEL, LLM_MODEL
+docker compose -f docker-compose_local.yaml up --build
+
+# First run only: pull the models your .env names
+docker compose -f docker-compose_local.yaml exec ollama ollama pull nomic-embed-text
+docker compose -f docker-compose_local.yaml exec ollama ollama pull llama3
+
+curl http://localhost:9850/live     # interactive docs: http://localhost:9850/docs
 ```
 
-The `torch`/`transformers`/`peft`/`datasets` fine-tuning stack is included but only needed if you plan to run `training/finetune.py`; it's a large download, so skip it if you're just running the API.
-
-### Environment Variables
-
-Copy the committed template and fill in the blanks:
-
-```bash
-cp .env.example .env
-```
-
-[`.env.example`](./.env.example) documents every setting `core/config.py` reads, with local-dev-appropriate defaults already filled in (Docker service hostnames, TLS disabled for the local Mongo container, `ENFORCE_HTTPS=false`, etc.) and the handful you must still replace yourself (`MIRAVELT_API_KEY`, `JWT_SECRET_KEY`, `EMBED_MODEL`/`LLM_MODEL`) called out inline. The subset that's actually required — no default, app refuses to start without it — is:
+The app fails fast at startup if a required setting is missing. [`.env.example`](./.env.example)
+documents every setting. The ones you must set yourself:
 
 | Variable | Notes |
 |---|---|
-| `MONGODB_URI` | Full MongoDB connection string |
-| `MILVUS_URI` | |
-| `EMBED_MODEL` | Ollama embedding model name — must be pulled in your local Ollama already |
-| `LLM_MODEL` | Ollama generation model name — must be pulled in your local Ollama already |
-| `MIRAVELT_API_KEY` | Enforced on every non-public route via `X-Miravelt-API-Key`; any non-empty string works locally |
-| `JWT_SECRET_KEY` | Must be ≥ 32 chars — generate with `openssl rand -hex 32` |
+| `MONGODB_URI` | MongoDB connection string |
+| `REDIS_URI` | Celery broker and rate-limit store — statement upload needs it |
+| `MILVUS_URI` | Vector store |
+| `EMBED_MODEL`, `LLM_MODEL` | Ollama model names, already pulled |
+| `MIRAVELT_API_KEY` | Client key sent as `X-Miravelt-API-Key`; never the public placeholder |
+| `JWT_SECRET_KEY` | At least 32 characters: `openssl rand -hex 32` |
+| `ADMIN_API_KEY` | Optional — leave empty to disable `/admin/*` and pipelines; must differ from the client key |
+| `SMTP_HOST` (+ `SMTP_*`) | Optional locally; needed in production, or new users can't receive their verification code |
 
-Everything else in `.env.example` (rate limits, upload size caps, device attestation, request signing, …) has a safe default and can be left as-is for local development.
+To run the API on the host instead, start only the infrastructure containers and run
+`uvicorn app:app --reload --port 8000` with the `localhost` URIs from `.env.example`.
 
-The app **fails fast at startup** if any required variable is missing — this is deliberate, not a bug.
-
-### Running Locally
-
-**Option A — Docker Compose (the whole stack: MongoDB, Milvus, Ollama, and the backend):**
-```bash
-docker compose -f docker-compose_local.yaml up --build
-
-# First run only — pull the models EMBED_MODEL/LLM_MODEL point at (large
-# downloads, done once; weights persist in the ollama_data volume after):
-docker compose -f docker-compose_local.yaml exec ollama ollama pull nomic-embed-text
-docker compose -f docker-compose_local.yaml exec ollama ollama pull llama3
-
-# Optional but recommended — seed canonical merchant data:
-docker compose -f docker-compose_local.yaml exec miravelt-backend python scripts/seed.py
-```
-
-**Option B — Manual (infra in Docker, backend on the host):**
-```bash
-# 1. Start just the infra containers
-docker compose -f docker-compose_local.yaml up mongodb etcd minio milvus ollama
-docker compose -f docker-compose_local.yaml exec ollama ollama pull nomic-embed-text
-docker compose -f docker-compose_local.yaml exec ollama ollama pull llama3
-
-# 2. Seed canonical merchant data (optional but recommended)
-python scripts/seed.py
-
-# 3. Start the server — remember to switch MONGODB_URI/MILVUS_URI/OLLAMA_URI
-#    to the `localhost` variants in your .env (see comments in .env.example)
-uvicorn app:app --reload --host 0.0.0.0 --port 8000
-```
-
-**Verify it's up:**
-```bash
-curl http://localhost:8000/health
-```
-
-**Explore the interactive API docs** (auto-generated by FastAPI) at **http://localhost:8000/docs**.
-
-## Development Workflow
-
-This repository doesn't currently ship a linter config, formatter config, or CI pipeline — the recommendations below are conventional best practice for a project at this stage, not enforced tooling:
-
-1. **Branch from `main`** — `git checkout -b feature/your-change`.
-2. **Make focused commits** — one logical change per commit, with a message describing *why*, not just *what*.
-3. **Run the test suite** before opening a PR (see [Testing](#testing)) — note the suite currently requires live MongoDB and Milvus connections.
-4. **Cross-check `docs/16-known-issues-tech-debt.md`** before touching a file — several modules have documented, non-obvious defects; fixing one is a great first contribution.
-5. **Open a pull request** against `main` with a clear description of the change and its motivation.
-
-Consider adding `ruff`/`black` + a pre-commit hook and a CI workflow (`.github/workflows/`) as immediate, high-value process improvements — see [Roadmap](#roadmap).
-
-## Testing
+### 2. Mobile app
 
 ```bash
-# Full suite (requires live MongoDB + Milvus)
-pytest test_api.py -v
+cd frontend
+flutter pub get
+flutter run --dart-define=MIRAVELT_API_KEY=<same key as the backend>
 
-# Manual, narrated end-to-end smoke test against a running server
-bash scripts/test_pipeline.sh
+# Review the UI without a device or backend (canned sample data)
+flutter run -d chrome -t tool/preview_main.dart
 ```
 
-The `pytest` suite uses FastAPI's `TestClient` against the real app object, so it genuinely exercises the app's `lifespan` (real database connections) rather than mocking them — see [`docs/15-testing.md`](./docs/15-testing.md) for a full breakdown of what each test covers and its current pass/fail status.
+Pick the backend at runtime from Profile → Developer settings → API server (tap the version line
+on the login screen five times to unlock it). See [`frontend/README.md`](./frontend/README.md).
 
-## Deployment
+### 3. Admin dashboard
 
-**Build and run with Docker:**
 ```bash
-docker build -t miravelt-backend .
-docker run -p 8000:8000 --env-file .env miravelt-backend
+cd admin-dashboard
+cp .env.example .env.local     # BACKEND_URL, MIRAVELT_API_KEY, MIRAVELT_ADMIN_KEY, SESSION_SECRET
+npm install && npm run dev     # http://localhost:3000
+
+# Bootstrap the first admin from the repo root
+python scripts/create_admin.py you@example.com
 ```
 
-**Or via Compose** (`docker-compose_production.yaml` targets an external Coolify network — adapt for your own infrastructure):
+## Testing and CI
+
 ```bash
-docker compose -f docker-compose_production.yaml up -d --build
+# Backend: needs a real MongoDB and Redis; nothing is mocked
+ENFORCE_HTTPS=false ADMIN_API_KEY= MONGODB_DB_NAME=miravelt_test \
+  REDIS_URI=redis://localhost:6379/0 pytest test_api.py -v
+ruff check .
+
+# Mobile
+cd frontend && flutter analyze && flutter test
 ```
 
-> **Important:** `docker-compose_production.yaml` no longer contains a hardcoded credential or mismatched env var names — it now reads `MONGODB_URI`, `MILVUS_URI`, `EMBED_MODEL`, `LLM_MODEL`, and `MIRAVELT_API_KEY` from a compose `.env` file or your CI/host secret store, matching `core/config.py` exactly. **If you have ever deployed the previous version of this file**, treat the credential it contained as compromised and rotate it on your MongoDB server — removing it from the tracked file does not undo its exposure in git history.
+GitHub Actions (`.github/workflows/ci.yml`) runs on every push and pull request: gitleaks secret
+scan, ruff, pip-audit, the pytest suite against a real `mongo:6.0` service, `flutter analyze` and
+`flutter test`, then hadolint, a Docker build and a Trivy image scan.
 
-## API Overview
+## API overview
 
-All endpoints except `/health` and `/metrics` require the header `X-Miravelt-API-Key`.
+Every route except `/health`, `/live`, `/ready` and `/metrics` requires `X-Miravelt-API-Key`.
+User routes also need `Authorization: Bearer <access token>`; operator routes also need
+`X-Miravelt-Admin-Key`.
 
-| Method | Endpoint | Purpose |
-|---|---|---|
-| `GET` | `/health` | Liveness + dependency status |
-| `GET` | `/metrics` | Prometheus metrics |
-| `POST` | `/v1/categorize` | Rule-based categorization |
-| `POST` | `/v1/resolve` | Noisy-text → canonical merchant |
-| `POST` | `/v1/confidence/evaluate` | Confidence-wall evaluation |
-| `POST` | `/memory/update` | Record a merchant encounter |
-| `GET` | `/memory/profile/{name}` | Fetch a merchant's full trust profile |
-| `GET` | `/memory/state/{name}` | Fetch just trust state + frequency |
-| `GET` | `/v1/analytics/patterns/categories` | Spend by category |
-| `GET` | `/v1/analytics/patterns/merchants` | Top merchants by visits |
-| `GET` | `/v1/analytics/subscriptions` | Detected recurring subscriptions |
-| `GET` | `/v1/analytics/trends/mom` | Month-over-month spend trend |
-| `POST` | `/v1/analytics/anomaly/check` | Real-time anomaly check |
-| `POST` | `/v1/explain` | Grounded RAG explanation |
-| `POST` | `/v1/feedback/` | Submit human correction feedback |
-| `POST` | `/v1/pipelines/behavior/run`, `/run-all` | Run behavior profiling (one merchant / all) |
-| `POST` | `/v1/pipelines/embeddings/sync` | Generate + store Milvus embeddings for behavior patterns |
-| `POST` | `/v1/pipelines/decay/sweep` | Archive stale (180+ day) merchant profiles |
-| `POST` | `/v1/pipelines/graph/build` | Rebuild the in-memory knowledge graph |
-| `GET` | `/v1/pipelines/graph/neighborhood/{merchant_name}` | Ego-graph around a merchant |
-| `POST` | `/v1/pipelines/clustering/run` | Run the UMAP + HDBSCAN discovery pipeline |
-| `POST` | `/v1/observability/drift/analyze` | Drift analysis (stub) |
-| `GET` | `/v1/observability/reports/latest` | Latest drift report (stub) |
+| Group | Routes |
+|---|---|
+| Auth | `POST /auth/register` · `/login` · `/refresh` · `/logout` · `/verify-email` · `/resend-verification` · `/forgot-password` · `/reset-password` |
+| Account | `GET` / `PATCH /users/me` · `GET` / `POST /devices` · `PATCH` / `DELETE /devices/{id}` |
+| Statements | `POST /statements/upload` · `GET /statements` · `GET` / `DELETE /statements/{id}` · `POST /statements/{id}/viewed` · `GET /statements/{id}/transactions` · `/analytics` · `/insights` |
+| Jobs | `GET /jobs/{id}` |
+| Intelligence | `POST /v1/categorize` · `/v1/resolve` · `/v1/confidence/evaluate` · `/v1/explain` · `/v1/feedback/` |
+| Analytics | `GET /v1/analytics/patterns/categories` · `/patterns/merchants` · `/subscriptions` · `/trends/mom` · `POST /v1/analytics/anomaly/check` |
+| Merchant memory | `POST /memory/update` · `GET /memory/profile/{name}` · `GET /memory/state/{name}` |
+| App updates | `GET /app/latest-version` · `GET /app/releases/{code}/download` · `POST /app/releases` |
+| Operator | `/admin/*` (users, roles, jobs, statements, releases, retention) · `/v1/pipelines/*` |
+| Health | `GET /health` · `/live` · `/ready` · `/metrics` |
 
-**Full per-endpoint documentation** — headers, validation rules, exact database queries, sequence diagrams, and example requests/responses — lives in [`docs/api/`](./docs/api/README.md).
+Per-endpoint details (validation, queries, examples) are in [`docs/02-api-reference.md`](./docs/02-api-reference.md)
+and [`docs/api/`](./docs/api/README.md).
 
-## Screenshots / API Preview
+## Security model
 
-Miravelt is a headless JSON API with no bundled frontend, so there's no UI to screenshot. The closest equivalent:
+- **Three keys, three jobs.** The client API key identifies the app (it ships inside the binary,
+  so it gates nothing sensitive on its own); the JWT identifies the user; the admin key gates
+  operator routes and never falls back to the client key.
+- **Ownership on every read and write.** User data is always filtered by the signed-in user;
+  another user's id returns `404`, not `403`.
+- **Sessions.** Argon2id passwords, 15-minute access tokens, single-use refresh tokens with reuse
+  detection, email verification, password-reset codes that expire, and per-account lockout.
+- **Abuse protection.** A global per-caller rate limit plus tighter limits on login, sign-up,
+  uploads and AI explanations; repeated denials from one IP raise a `suspicious_ip` event.
+- **Input validation.** Strict Pydantic types and lengths, escaped regex input, PDFs validated by
+  parsing before anything is stored, APK uploads checked as ZIP files, uploaded filenames reduced
+  to a safe basename.
+- **Deployment.** HTTPS enforced behind the proxy, the API port bound to loopback, secrets only
+  from the environment, and nothing credentialed in the admin dashboard's browser bundle.
 
-**Interactive API docs** — every endpoint is explorable and testable live at `/docs` (Swagger UI) and `/redoc` once the server is running:
-```
-http://localhost:8000/docs
-```
+Details: [`docs/22-authentication.md`](./docs/22-authentication.md) and
+[`HOMELAB_CHECKLIST.md`](./HOMELAB_CHECKLIST.md).
 
-**Example interaction:**
-```bash
-$ curl -s -X POST http://localhost:8000/v1/resolve \
-    -H "X-Miravelt-API-Key: your-secret-key-here" \
-    -H "Content-Type: application/json" \
-    -d '{"text": "UPI/CR/3152671239/BUNDL TECHNOLOGIES/HDFC"}'
-```
-```json
-{
-  "raw_text": "UPI/CR/3152671239/BUNDL TECHNOLOGIES/HDFC",
-  "cleaned_text": "BUNDL TECHNOLOGIES",
-  "canonical_merchant": "Swiggy",
-  "confidence": 0.99,
-  "is_resolved": true,
-  "resolution_method": "exact_alias"
-}
-```
+## Known limitations
 
-## Known Limitations
+The maintained list is [`docs/16-known-issues-tech-debt.md`](./docs/16-known-issues-tech-debt.md). In short:
 
-Miravelt is transparent about its own maturity. The full, continuously-maintained list lives in [`docs/16-known-issues-tech-debt.md`](./docs/16-known-issues-tech-debt.md) — every previously-tracked defect there has been fixed and verified. What's left is genuine feature work requiring an infrastructure decision, not bugs:
-
-- **The retraining queue has no executor.** Corrections accumulate and get marked `"processing"` once the threshold is hit, but nothing actually retrains a model yet — that needs a task queue (Celery + broker), which is an infra decision for whoever operates this.
-- **`training/train.py` and `training/finetune.py` train on synthetic data**, not real feedback/transaction data — their docstrings describe the intended MongoDB queries, but that data-assembly pipeline isn't built yet.
-- **Observability endpoints are stubs** — no Evidently AI / MLflow integration exists yet.
-- **No caching layer yet** — nothing in current traffic patterns demonstrably needs one; MongoDB indexes now exist, a cache is separate follow-up work once a real hot path is measured.
-- **The new `/v1/pipelines/*` endpoints are manually triggered** — nothing schedules them yet (no cron/Celery beat in this repo).
-- **No per-caller authorization** — every request bearing the single shared `MIRAVELT_API_KEY` gets identical access; real multi-tenancy is a scoped feature, not a hardening tweak.
-
-## Roadmap
-
-- [ ] Stand up a task queue (Celery + broker) and wire the retraining executor to it
-- [ ] Build a real MongoDB-backed training data pipeline for `training/train.py` and `training/finetune.py`
-- [ ] Schedule `/v1/pipelines/*` (behavior, embeddings, decay, graph, clustering) on a cron/Celery beat instead of manual triggers
-- [ ] Wire real Evidently AI / MLflow observability instead of the current stubs
-- [ ] Add a LICENSE (CI — lint/test/dependency/secret/container scanning — is now in place)
-- [ ] Introduce a caching layer once a real hot query pattern is measured
-- [ ] Real multi-tenancy: per-caller API keys with actual scoping, instead of one shared key
+- **Retraining has no executor.** Corrections are queued and batched, but nothing retrains a model yet.
+- **Training scripts use synthetic data.** `training/train.py` and `training/finetune.py` are not
+  yet fed from real transactions.
+- **Observability endpoints are stubs.** No Evidently or MLflow integration yet.
+- **Google Pay statements only.** Other bank formats are not parsed.
 
 ## Contributing
 
-Contributions are welcome. Since this project doesn't yet have a formal `CONTRIBUTING.md` or CI gate:
-
-1. Fork the repository and create a feature branch off `main`.
-2. Cross-reference [`docs/16-known-issues-tech-debt.md`](./docs/16-known-issues-tech-debt.md) — many great first contributions are already identified and scoped there.
-3. Add or update tests in `test_api.py` for any behavioral change.
-4. Open a pull request with a clear description of the problem and the fix.
-5. Be explicit in your PR description about what you tested and how, given the current lack of CI.
+1. Branch from `main`: `git checkout -b feature/your-change`.
+2. Read [`ARCHITECTURE.md`](./ARCHITECTURE.md) first; its "don't fix these" and "stop and ask"
+   sections are there on purpose.
+3. Keep routers thin, add data access through `repositories/`, and add tests for behaviour changes.
+4. Run what CI runs (above) before opening a pull request, and say in the PR what you tested.
 
 ## License
 
-**No license file is currently present in this repository.** Until one is added, all rights are reserved by default under standard copyright law — this code should not be assumed to be open-source-licensed for reuse, modification, or redistribution. If open-source distribution is intended, adding a `LICENSE` file (e.g., MIT, Apache 2.0) is a recommended near-term action — see [Roadmap](#roadmap).
+No license file is present yet, so all rights are reserved by default. Add a `LICENSE` before
+treating this code as open source.
 
 ---
 
 <div align="center">
 
-Built as a demonstration of layered, explainable financial ML architecture.
-For the complete technical documentation set, start at [`docs/README.md`](./docs/README.md).
+Start with [`docs/README.md`](./docs/README.md) for the full documentation set.
 
 </div>
