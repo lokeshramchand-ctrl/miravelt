@@ -39,14 +39,19 @@ services:
       - SMTP_USERNAME=${SMTP_USERNAME:-}
       - SMTP_PASSWORD=${SMTP_PASSWORD:-}
       - SMTP_FROM=${SMTP_FROM:-Miravelt <no-reply@localhost>}
-      # Read by uvicorn itself: which proxies may set X-Forwarded-For. Set it
-      # to Traefik's address on the coolify network, or every request looks
-      # like it came from Traefik and per-IP login rate limits are shared by
-      # all users. Never "*" while port 9850 is reachable directly - anyone
-      # could then forge their IP.
-      - FORWARDED_ALLOW_IPS=${FORWARDED_ALLOW_IPS:-127.0.0.1}
+      # Read by uvicorn itself: which peers may set X-Forwarded-For/-Proto.
+      # HTTPS enforcement and per-IP rate limits both depend on it. "*" is
+      # safe only because the port below is bound to loopback, so the only
+      # peers are Traefik and other containers on the coolify network; set it
+      # to Traefik's container IP to trust Traefik alone. If you ever publish
+      # the port on a public interface, this must not stay "*".
+      - FORWARDED_ALLOW_IPS=${FORWARDED_ALLOW_IPS:-*}
+      - ENFORCE_HTTPS=true
     ports:
-      - "9850:8000"
+      # Loopback only: Traefik reaches the container over the coolify network
+      # and terminates TLS. Publishing on 0.0.0.0 would expose plain HTTP to
+      # anyone who can reach the host.
+      - "${BACKEND_BIND_ADDRESS:-127.0.0.1}:9850:8000"
     restart: always
     networks:
       - coolify
@@ -220,8 +225,11 @@ services:
   # and set REDIS_URI=redis://redis:6379/0 in your .env. Lightweight enough
   # (one container + one volume) that running it here is a reasonable
   # default if you have no other opinion on where Redis should live.
+  # No `ports:` on purpose - reachable only on the coolify network. Set a
+  # password and put it in REDIS_URI (redis://:<password>@redis:6379/0).
   # redis:
   #   image: redis:7-alpine
+  #   command: redis-server --requirepass ${REDIS_PASSWORD:?REDIS_PASSWORD must be set}
   #   container_name: miravelt-redis
   #   restart: always
   #   volumes:

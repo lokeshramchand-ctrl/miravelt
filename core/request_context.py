@@ -1,8 +1,17 @@
 import logging
 
 from fastapi import Request
+from limits import parse as parse_limit
+
+from core.config import settings
+from core.rate_limiter import limiter
 
 logger = logging.getLogger(__name__)
+
+# One logger name for every security-relevant event, so log shipping/alerting
+# can filter on it: auth attempts, denials, rate limiting, server errors.
+security_logger = logging.getLogger("miravelt.security")
+_SUSPICIOUS_IP_LIMIT = parse_limit(settings.SUSPICIOUS_IP_DENIAL_LIMIT)
 
 
 def get_client_ip(request: Request) -> str:
@@ -61,3 +70,34 @@ class RequestContextData:
             "device_fingerprint": self.device_fingerprint,
             "request_id": self.request_id,
         }
+
+
+def security_event(request: Request, event: str, level: int = logging.INFO, **fields) -> None:
+    """One greppable key=value line: event, client ip, method, path, request id, extras."""
+    extra = " ".join(f"{k}={v}" for k, v in fields.items() if v is not None)
+    security_logger.log(
+        level,
+        "security_event=%s ip=%s method=%s path=%s request_id=%s %s",
+        event,
+        get_client_ip(request),
+        request.method,
+        request.url.path,
+        request.scope.get("state", {}).get("request_id", "-"),
+        extra,
+    )
+
+
+def note_denial(request: Request, status_code: int) -> None:
+    """Logs a 401/403/429 and raises one `suspicious_ip` alert per window when
+    a single IP racks up SUSPICIOUS_IP_DENIAL_LIMIT of them (credential
+    stuffing, token guessing, scraping past the rate limits)."""
+    security_event(request, "denied", logging.WARNING, status=status_code)
+    ip = get_client_ip(request)
+    try:
+        within = limiter.limiter.hit(_SUSPICIOUS_IP_LIMIT, "denials", ip)
+        remaining = limiter.limiter.get_window_stats(_SUSPICIOUS_IP_LIMIT, "denials", ip).remaining
+    except Exception:  # counter storage down must not turn a 401 into a 500
+        logger.exception("Could not count denial for %s", ip)
+        return
+    if within and remaining == 0:
+        security_event(request, "suspicious_ip", logging.CRITICAL, limit=settings.SUSPICIOUS_IP_DENIAL_LIMIT)

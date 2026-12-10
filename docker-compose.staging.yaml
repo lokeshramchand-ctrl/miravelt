@@ -28,11 +28,14 @@ services:
       # deployments visibly distinct in logs/metrics).
       - ENVIRONMENT=staging
       - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      # See docker-compose_production.yaml: safe as "*" only while the port
+      # below stays bound to loopback.
+      - FORWARDED_ALLOW_IPS=${FORWARDED_ALLOW_IPS:-*}
       - REDIS_URI=${REDIS_URI:-}
     ports:
       # Deliberately different from production's 9850, so both can run on
       # the same host/reverse-proxy if needed without colliding.
-      - "9851:8000"
+      - "${BACKEND_BIND_ADDRESS:-127.0.0.1}:9851:8000"
     restart: always
     networks:
       - coolify

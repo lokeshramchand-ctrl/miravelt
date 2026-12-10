@@ -81,6 +81,16 @@ This is the part that actually matters with a public IP attached to homelab hard
 - [ ] Coolify's built-in Traefik handles TLS (Let's Encrypt) for the backend's public domain —
       confirm `ENFORCE_HTTPS=true` (the default) and that the certificate is actually issued and
       auto-renewing, not just configured.
+- [ ] The backend's host port is bound to `127.0.0.1` (`BACKEND_BIND_ADDRESS`); Traefik reaches it
+      over the `coolify` network. Don't port-forward 9850 or rebind it to `0.0.0.0`: HTTPS is only
+      enforced on what arrives through Traefik, and `FORWARDED_ALLOW_IPS=*` (the compose default)
+      trusts forwarded headers from every peer that can connect. To narrow it, set
+      `FORWARDED_ALLOW_IPS` to Traefik's container IP.
+- [ ] Security events are on the `miravelt.security` logger as `security_event=<name> ip=... path=...`
+      lines: `login_failed`, `login_locked`, `login_success`, `refresh_token_reuse` (CRITICAL),
+      `password_reset`, `denied` (every 401/403/429), `server_error`, `https_required`, and
+      `suspicious_ip` (CRITICAL, one IP passing `SUSPICIOUS_IP_DENIAL_LIMIT` denials). Alert on
+      the CRITICAL ones from Coolify's log drain.
 - [ ] `CORS_ORIGINS` stays **unset** unless a browser-based client calls this API directly (the
       mobile app doesn't need it). If the admin dashboard ever calls the backend straight from the
       browser instead of through its Next.js BFF, that would be the one legitimate reason to set

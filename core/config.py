@@ -79,6 +79,8 @@ class Settings(BaseSettings):
     # rotating IPs still hits this), shared across replicas via REDIS_URI.
     # See routers/auth.py::login.
     LOGIN_FAILURE_LIMIT: str = "5/15minutes"
+    # One IP collecting this many 401/403/429s raises a `suspicious_ip` log alert.
+    SUSPICIOUS_IP_DENIAL_LIMIT: str = "30/5minutes"
     # One-time codes emailed for verification / password reset
     # (repositories/auth_code_repository.py).
     EMAIL_VERIFICATION_CODE_EXPIRE_MINUTES: int = 60

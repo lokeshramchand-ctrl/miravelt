@@ -594,6 +594,47 @@ def test_auth_login_locks_per_email_after_repeated_failures(client, sent_emails)
         limiter.reset()
 
 
+def test_security_log_records_failures_and_flags_repeat_offenders(client, caplog, monkeypatch):
+    """Failed logins and denials land on the miravelt.security logger, and an
+    IP that keeps getting denied raises exactly one suspicious_ip alert."""
+    from limits import parse as parse_limit
+
+    import core.request_context as request_context
+
+    limiter.reset()
+    monkeypatch.setattr(request_context, "_SUSPICIOUS_IP_LIMIT", parse_limit("3/minute"))
+    caplog.set_level(logging.INFO, logger="miravelt.security")
+    try:
+        email = f"ghost_{uuid.uuid4().hex[:10]}@example.com"
+        client.post("/auth/login", json={"email": email, "password": "WrongPassword!"}, headers=HEADERS)
+        for _ in range(4):
+            client.get("/users/me", headers={**HEADERS, "Authorization": "Bearer not.a.jwt"})
+    finally:
+        limiter.reset()
+
+    lines = [r.getMessage() for r in caplog.records if r.name == "miravelt.security"]
+    assert any("security_event=login_failed" in line and "known_user=False" in line for line in lines)
+    assert email not in "\n".join(lines)  # only a hash of the account is logged
+    assert sum("security_event=denied" in line for line in lines) == 5
+    assert sum("security_event=suspicious_ip" in line for line in lines) == 1
+
+
+def test_https_enforcement_ignores_a_forged_forwarded_proto():
+    """Only uvicorn may turn X-Forwarded-Proto into scope["scheme"] (and only
+    for FORWARDED_ALLOW_IPS peers); a direct client sending it must not pass."""
+    from fastapi import FastAPI
+
+    from core.middleware import HTTPSEnforcementMiddleware
+
+    mini = FastAPI()
+    mini.add_api_route("/x", lambda: {"ok": True})
+    mini.add_middleware(HTTPSEnforcementMiddleware)
+    with TestClient(mini, base_url="http://api.example.com") as c:
+        assert c.get("/x", headers={"X-Forwarded-Proto": "https"}).status_code == 400
+    with TestClient(mini, base_url="https://api.example.com") as c:
+        assert c.get("/x").status_code == 200
+
+
 def test_auth_login_nonexistent_email(client):
     logger.info("Testing login with an email that was never registered.")
     response = client.post(

@@ -12,7 +12,7 @@ from core.device_attestation import device_attestation_verifier
 from core.email import send_email
 from core.jwt_auth import create_access_token, generate_refresh_token
 from core.rate_limiter import limiter
-from core.request_context import get_client_ip
+from core.request_context import get_client_ip, security_event
 from core.security import DUMMY_PASSWORD_HASH, hash_password, verify_password
 from models.schemas import (
     EmailRequest,
@@ -137,7 +137,7 @@ async def register(request: Request, payload: RegisterRequest, background_tasks:
         # concurrent registrations for the same address.
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email is already registered") from e
 
-    logger.info("New user account registered.")
+    security_event(request, "register", user_id=user.id)
     await _send_code(background_tasks, user, PURPOSE_VERIFY_EMAIL)
     return user.to_public()
 
@@ -150,6 +150,7 @@ async def login(request: Request, payload: LoginRequest, background_tasks: Backg
     # hitting it reveals nothing about whether an account exists.
     failure_key = _login_failure_key(payload.email)
     if not limiter.limiter.test(_LOGIN_FAILURE_LIMIT, "login-failure", failure_key):
+        security_event(request, "login_locked", logging.WARNING, account=failure_key[:16])
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail="Too many failed sign-in attempts. Try again later or reset your password.",
@@ -166,12 +167,13 @@ async def login(request: Request, payload: LoginRequest, background_tasks: Backg
 
     if user is None or not password_ok:
         limiter.limiter.hit(_LOGIN_FAILURE_LIMIT, "login-failure", failure_key)
-        logger.warning("Rejected login attempt with invalid credentials.")
+        security_event(request, "login_failed", logging.WARNING, account=failure_key[:16], known_user=user is not None)
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid email or password")
 
     limiter.limiter.clear(_LOGIN_FAILURE_LIMIT, "login-failure", failure_key)
 
     if not user.is_active:
+        security_event(request, "login_disabled_account", logging.WARNING, user_id=user.id)
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Account is disabled")
 
     if not user.email_verified:
@@ -203,7 +205,7 @@ async def login(request: Request, payload: LoginRequest, background_tasks: Backg
             )
 
         if not attestation_result.is_valid and settings.DEVICE_ATTESTATION_REQUIRED:
-            logger.warning(f"Device attestation failed: {attestation_result.error}")
+            security_event(request, "attestation_failed", logging.WARNING, user_id=user.id)
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Device attestation failed"
@@ -237,6 +239,7 @@ async def login(request: Request, payload: LoginRequest, background_tasks: Backg
 
         await user_repo.update_user(user.id, {"devices": [d.model_dump() for d in user.devices]})
 
+    security_event(request, "login_success", user_id=user.id, device_id=payload.device_id)
     return await _issue_token_pair(
         user.id,
         device_id=payload.device_id,
@@ -260,7 +263,7 @@ async def refresh(request: Request, payload: RefreshRequest):
         # Reuse of an already-rotated (or already-logged-out) refresh token
         # is a strong signal of token theft - burn every session this user
         # currently has, not just the one being replayed.
-        logger.warning("Rejected reused/revoked refresh token; revoking all sessions for the associated user.")
+        security_event(request, "refresh_token_reuse", logging.CRITICAL, user_id=stored["user_id"])
         await refresh_token_repo.revoke_all_for_user(stored["user_id"])
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid refresh token")
 
@@ -306,6 +309,7 @@ async def verify_email(request: Request, payload: VerifyEmailRequest):
     user = await user_repo.get_by_email(payload.email)
     if user is None or not await auth_code_repo.consume(user.id, PURPOSE_VERIFY_EMAIL, payload.code):
         # Same answer for an unknown email, so this can't enumerate accounts.
+        security_event(request, "verification_code_rejected", logging.WARNING)
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=INVALID_CODE_DETAIL)
     await user_repo.update_user(user.id, {"email_verified": True})
 
@@ -326,6 +330,7 @@ async def forgot_password(request: Request, payload: EmailRequest, background_ta
     out after the response, so timing doesn't tell either."""
     user = await user_repo.get_by_email(payload.email)
     if user is not None and user.is_active:
+        security_event(request, "password_reset_requested", user_id=user.id)
         await _send_code(background_tasks, user, PURPOSE_RESET_PASSWORD)
 
 
@@ -339,6 +344,7 @@ async def reset_password(request: Request, payload: ResetPasswordRequest):
     if user is None or not user.is_active or not await auth_code_repo.consume(
         user.id, PURPOSE_RESET_PASSWORD, payload.code
     ):
+        security_event(request, "reset_code_rejected", logging.WARNING)
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=INVALID_CODE_DETAIL)
 
     await user_repo.update_user(
@@ -352,4 +358,4 @@ async def reset_password(request: Request, payload: ResetPasswordRequest):
     )
     await refresh_token_repo.revoke_all_for_user(user.id)
     limiter.limiter.clear(_LOGIN_FAILURE_LIMIT, "login-failure", _login_failure_key(payload.email))
-    logger.info("Password reset completed; all sessions revoked.")
+    security_event(request, "password_reset", logging.WARNING, user_id=user.id)

@@ -139,7 +139,9 @@ class HTTPSEnforcementMiddleware:
     """
     Enforces HTTPS in production environments by:
     1. Rejecting non-HTTPS requests (except health checks and metrics)
-    2. Verifying X-Forwarded-Proto header on reverse-proxy setups
+    2. Trusting X-Forwarded-Proto only through uvicorn, which applies it to
+       scope["scheme"] solely for peers in FORWARDED_ALLOW_IPS - reading the
+       header here would let any direct HTTP client claim "https"
     3. Allowing HTTP for local development (localhost/127.0.0.1)
     """
 
@@ -152,7 +154,6 @@ class HTTPSEnforcementMiddleware:
             await self.app(scope, receive, send)
             return
 
-        headers = dict(scope.get("headers") or [])
         scheme = scope.get("scheme", "http")
         client = scope.get("client", ("unknown", 0))
         client_host = client[0] if client else "unknown"
@@ -160,12 +161,13 @@ class HTTPSEnforcementMiddleware:
         path = scope.get("path", "")
         is_health_check = path in ["/live", "/ready", "/health", "/metrics"]
 
-        x_forwarded_proto = headers.get(b"x-forwarded-proto", b"").decode().lower()
-        is_https = scheme == "https" or x_forwarded_proto == "https"
+        is_https = scheme == "https"
         is_localhost = client_host in ["127.0.0.1", "localhost", "::1"]
 
         if not is_https and not is_localhost and not is_health_check:
-            logger.warning(f"HTTPS enforcement: rejecting {scheme.upper()} request to {path} from {client_host}")
+            logging.getLogger("miravelt.security").warning(
+                "security_event=https_required ip=%s path=%s", client_host, path
+            )
             response = JSONResponse(
                 status_code=400,
                 content={

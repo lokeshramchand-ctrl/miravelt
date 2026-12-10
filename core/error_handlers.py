@@ -6,6 +6,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from core.middleware import request_id_ctx
+from core.request_context import note_denial, security_event
 
 logger = logging.getLogger(__name__)
 
@@ -30,6 +31,10 @@ def register_exception_handlers(app: FastAPI) -> None:
     @app.exception_handler(StarletteHTTPException)
     async def http_exception_handler(request: Request, exc: StarletteHTTPException):
         request_id = _request_id(request)
+        if exc.status_code in (401, 403, 429):
+            note_denial(request, exc.status_code)
+        elif exc.status_code >= 500:
+            security_event(request, "server_error", logging.ERROR, status=exc.status_code)
         return JSONResponse(
             status_code=exc.status_code,
             content={"error": {"detail": exc.detail, "request_id": request_id}},

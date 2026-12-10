@@ -1,4 +1,4 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
@@ -18,6 +18,13 @@ limiter = Limiter(
     storage_uri=settings.REDIS_URI or None,
 )
 
+def _logged_rate_limit_handler(request: Request, exc: RateLimitExceeded):
+    from core.request_context import note_denial  # imports this module
+
+    note_denial(request, 429)
+    return _rate_limit_exceeded_handler(request, exc)
+
+
 def setup_rate_limiting(app: FastAPI):
     app.state.limiter = limiter
-    app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+    app.add_exception_handler(RateLimitExceeded, _logged_rate_limit_handler)
