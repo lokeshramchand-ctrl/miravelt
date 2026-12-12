@@ -122,7 +122,6 @@ Formatting helpers live in `lib/core/utils/formatters.dart` (`formatCurrency`,
 | `VelarListRow` | Avatar + two lines + trailing amount + optional badge | Activity lists rows under each day header, separated by inset hairlines - no card |
 | `AvatarChip` / `UserAvatar` | Initials avatar / the user's bundled illustration | `UserAvatar` picks one of `assets/avatars/` from a hash of the user id |
 | `DeltaChip`, `MicroBadge` | Tinted chip with a direction glyph / small square-cornered tag | |
-| `StatTile` | Caption label + `amountMedium` value | Currently unused - Profile states its counts as one sentence. Avoid rows of equal stat tiles |
 | `SectionHeader` | `headline` section title + optional trailing action or note | Marked as a semantic header |
 | `ToggleRow` | Settings row with a switch | Every toggle must change real behaviour - no decorative switches |
 | `VelarSegmentedControl` | Pill segmented control, 40px segments (Theme, API server) | Defined in `toggle_row.dart` |
