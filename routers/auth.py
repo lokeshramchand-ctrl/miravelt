@@ -84,10 +84,10 @@ async def _send_code(background_tasks: BackgroundTasks, user, purpose: str) -> N
     inside the resend cooldown (auth_code_repository.RESEND_COOLDOWN)."""
     if purpose == PURPOSE_VERIFY_EMAIL:
         minutes = settings.EMAIL_VERIFICATION_CODE_EXPIRE_MINUTES
-        subject, action = "Verify your Miravelt email", "verify your email address"
+        subject, action = "Verify your Velar email", "verify your email address"
     else:
         minutes = settings.PASSWORD_RESET_CODE_EXPIRE_MINUTES
-        subject, action = "Reset your Miravelt password", "reset your password"
+        subject, action = "Reset your Velar password", "reset your password"
     code = await auth_code_repo.issue(user.id, purpose, timedelta(minutes=minutes))
     if code is None:
         return
@@ -139,7 +139,7 @@ async def _issue_token_pair(
 async def register(request: Request, payload: RegisterRequest, background_tasks: BackgroundTasks):
     """Creates a new, unverified user account and emails it a verification
     code; POST /auth/verify-email must succeed before /auth/login will.
-    Gated behind the same X-Miravelt-API-Key dependency as every other
+    Gated behind the same X-Velar-API-Key dependency as every other
     router (app.py) - the API key authenticates the calling application; a
     JWT for the new user doesn't exist yet at this point, since the account
     doesn't exist yet either."""

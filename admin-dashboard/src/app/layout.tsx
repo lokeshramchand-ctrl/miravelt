@@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Miravelt Admin",
-  description: "Admin dashboard for the Miravelt backend.",
+  title: "Velar Admin",
+  description: "Admin dashboard for the Velar backend.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

@@ -1,4 +1,4 @@
-package com.miravelt.miravelt
+package com.velar.velar
 
 import io.flutter.embedding.android.FlutterActivity
 

@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Scoped to `frontend/` - the Flutter mobile client for the Miravelt backend (repo root `../`). See
+Scoped to `frontend/` - the Flutter mobile client for the Velar backend (repo root `../`). See
 `docs/DESIGN_SPEC.md` for the full design spec and `docs/API_REFERENCE.md` for the backend
 contract this app is built against.
 
@@ -10,15 +10,15 @@ contract this app is built against.
 
 ```bash
 flutter pub get
-flutter run --dart-define=MIRAVELT_API_KEY=your-api-key-here
+flutter run --dart-define=VELAR_API_KEY=your-api-key-here
 flutter analyze                          # should report no issues
 flutter test                              # full widget/unit suite
 flutter test test/features/auth/login_screen_test.dart   # single test file
 flutter run -d chrome -t tool/preview_main.dart   # design preview: real UI, canned sample data, no backend
                                          # (?theme=light|dark, ?signedOut=1, ?empty=1 in the URL)
 flutter build apk --release \
-  --dart-define=MIRAVELT_API_BASE_URL=https://your-production-host \
-  --dart-define=MIRAVELT_API_KEY=your-production-api-key
+  --dart-define=VELAR_API_BASE_URL=https://your-production-host \
+  --dart-define=VELAR_API_KEY=your-production-api-key
 ```
 
 ## Configuration
@@ -27,8 +27,8 @@ The app points at one of three backends - `ApiEnvironment` in `lib/core/config/a
 
 | Environment | Default base URL | Override (`--dart-define`) |
 |---|---|---|
-| `production` (release default) | `https://miravelt.deploy.lokeshrc.me/` | `MIRAVELT_API_BASE_URL` |
-| `local` | `http://10.0.2.2:9850/` on Android emulator, `http://localhost:9850/` elsewhere (matches `docker-compose_local.yaml`'s port) | `MIRAVELT_LOCAL_API_BASE_URL` |
+| `production` (release default) | `https://velar.deploy.lokeshrc.me/` | `VELAR_API_BASE_URL` |
+| `local` | `http://10.0.2.2:9850/` on Android emulator, `http://localhost:9850/` elsewhere (matches `docker-compose_local.yaml`'s port) | `VELAR_LOCAL_API_BASE_URL` |
 | `custom` | none - a URL a developer types in at runtime, stored via `customApiBaseUrlProvider` | n/a |
 
 Which one is active is a **runtime** choice, persisted on-device and switchable from Profile >
@@ -47,7 +47,7 @@ preset's `10.0.2.2` only exists inside the Android emulator - on a physical phon
 host's LAN address, or `adb reverse tcp:9850 tcp:9850` plus Custom `http://localhost:9850/` (the
 sheet says this when Localhost is picked). Switching backends signs out *first*, so the current
 session's tokens are never sent to the newly-selected host. The one value that stays build-time only
-is `MIRAVELT_API_KEY` (`--dart-define`, no usable default - falls back to a `miravelt_test_key_123`
+is `VELAR_API_KEY` (`--dart-define`, no usable default - falls back to a `velar_test_key_123`
 placeholder otherwise, see `lib/core/config/app_config.dart`); Developer settings' BUILD section
 flags a build that shipped with the placeholder.
 
@@ -57,7 +57,7 @@ The router starts on `/splash` (not `/login`) and holds there while the stored s
 so a signed-in user never sees the login form flash. `periodsProvider` is keyed on the signed-in
 user id - the router reads it to pick Overview vs onboarding, and without that key it would carry a
 signed-out (or previous account's) result through a sign-in. The app's logo mark is deliberately
-not shown inside the app - splash and onboarding use the "Miravelt" wordmark only, and
+not shown inside the app - splash and onboarding use the "Velar" wordmark only, and
 `values-v31`/`values-night-v31` blank the Android 12+ system splash icon (it would otherwise draw
 the launcher icon on every launch).
 

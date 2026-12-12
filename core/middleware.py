@@ -165,7 +165,7 @@ class HTTPSEnforcementMiddleware:
         is_localhost = client_host in ["127.0.0.1", "localhost", "::1"]
 
         if not is_https and not is_localhost and not is_health_check:
-            logging.getLogger("miravelt.security").warning(
+            logging.getLogger("velar.security").warning(
                 "security_event=https_required ip=%s path=%s", client_host, path
             )
             response = JSONResponse(

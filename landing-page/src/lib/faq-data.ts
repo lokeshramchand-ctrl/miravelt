@@ -17,7 +17,7 @@ export const FAQS = [
   },
   {
     q: "Who's behind it?",
-    a: "Miravelt was designed, built and is run by Lokesh, who started it because tracking where money actually goes shouldn't take an evening with a spreadsheet.",
+    a: "Velar was designed, built and is run by Lokesh, who started it because tracking where money actually goes shouldn't take an evening with a spreadsheet.",
     highlight: "Lokesh",
     href: "https://lokeshrc.me",
   },

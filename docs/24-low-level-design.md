@@ -1,6 +1,6 @@
 # 24 · Low-Level Design
 
-Diagrams of how Miravelt is built, one level below [`ARCHITECTURE.md`](../ARCHITECTURE.md). Each
+Diagrams of how Velar is built, one level below [`ARCHITECTURE.md`](../ARCHITECTURE.md). Each
 diagram matches the code at the paths named in its section.
 
 - [1. Backend layers](#1-backend-layers)
@@ -398,7 +398,7 @@ flowchart LR
 ```mermaid
 flowchart TB
     Internet((Internet)) -->|HTTPS| Traefik[Traefik on Coolify]
-    Traefik --> API[miravelt-backend]
+    Traefik --> API[velar-backend]
     API --> Redis[(Redis)]
     Redis --> WS[Statements worker]
     Redis --> WP[Pipelines worker]

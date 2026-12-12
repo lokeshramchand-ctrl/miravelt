@@ -17,13 +17,13 @@ void main() async {
   runApp(
     ProviderScope(
       overrides: [sharedPreferencesProvider.overrideWithValue(sharedPreferences)],
-      child: const MiraveltApp(),
+      child: const VelarApp(),
     ),
   );
 }
 
-class MiraveltApp extends ConsumerWidget {
-  const MiraveltApp({super.key});
+class VelarApp extends ConsumerWidget {
+  const VelarApp({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -31,7 +31,7 @@ class MiraveltApp extends ConsumerWidget {
     final themeMode = ref.watch(themeModeProvider);
 
     return MaterialApp.router(
-      title: 'Miravelt',
+      title: 'Velar',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,

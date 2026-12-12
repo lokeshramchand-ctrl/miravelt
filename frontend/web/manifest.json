@@ -1,11 +1,11 @@
 {
-    "name": "miravelt",
-    "short_name": "miravelt",
+    "name": "velar",
+    "short_name": "velar",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "Miravelt design preview.",
+    "description": "Velar design preview.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

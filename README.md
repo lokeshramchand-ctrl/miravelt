@@ -1,10 +1,10 @@
 <div align="center">
 
-![Miravelt](/assets/banner.png)
+![Velar](/assets/banner.png)
 
 **A financial analyst in your pocket.**
 
-Miravelt turns a Google Pay statement PDF into a clear picture of where your money went: named
+Velar turns a Google Pay statement PDF into a clear picture of where your money went: named
 merchants, categories, recurring payments and plain-language signals, all computed from your own
 transactions.
 

@@ -1,7 +1,7 @@
 services:
-  miravelt-backend:
+  velar-backend:
     build: .
-    container_name: miravelt-backend
+    container_name: velar-backend
     # No bind mount here (unlike docker-compose_local.yaml): production must
     # run exactly what was built into the image, not whatever happens to be
     # on the host filesystem at deploy time - a bind mount here would have
@@ -13,13 +13,13 @@ services:
       # host/CI secret store at deploy time - never hardcode credentials here.
       # Variable names must match core/config.py's Settings fields exactly.
       - MONGODB_URI=${MONGODB_URI:?MONGODB_URI must be set}
-      - MONGODB_DB_NAME=${MONGODB_DB_NAME:-miravelt}
+      - MONGODB_DB_NAME=${MONGODB_DB_NAME:-velar}
       - MILVUS_URI=${MILVUS_URI:?MILVUS_URI must be set}
       - OLLAMA_URI=${OLLAMA_URI:-}
       - OLLAMA_HOSTS=${OLLAMA_HOSTS:-}
       - EMBED_MODEL=${EMBED_MODEL:?EMBED_MODEL must be set}
       - LLM_MODEL=${LLM_MODEL:?LLM_MODEL must be set}
-      - MIRAVELT_API_KEY=${MIRAVELT_API_KEY:?MIRAVELT_API_KEY must be set}
+      - VELAR_API_KEY=${VELAR_API_KEY:?VELAR_API_KEY must be set}
       - JWT_SECRET_KEY=${JWT_SECRET_KEY:?JWT_SECRET_KEY must be set}
       - JWT_ALGORITHM=${JWT_ALGORITHM:-HS256}
       - JWT_ACCESS_TOKEN_EXPIRE_MINUTES=${JWT_ACCESS_TOKEN_EXPIRE_MINUTES:-15}
@@ -38,7 +38,7 @@ services:
       - SMTP_PORT=${SMTP_PORT:-587}
       - SMTP_USERNAME=${SMTP_USERNAME:-}
       - SMTP_PASSWORD=${SMTP_PASSWORD:-}
-      - SMTP_FROM=${SMTP_FROM:-Miravelt <no-reply@localhost>}
+      - SMTP_FROM=${SMTP_FROM:-Velar <no-reply@localhost>}
       # Read by uvicorn itself: which peers may set X-Forwarded-For/-Proto.
       # HTTPS enforcement and per-IP rate limits both depend on it. "*" is
       # safe only because the port below is bound to loopback, so the only
@@ -90,12 +90,12 @@ services:
           memory: 512m
 
   # ---- Celery workers + beat (tasks/celery_app.py) ----
-  # Same image as miravelt-backend, different command/queue. Three services,
+  # Same image as velar-backend, different command/queue. Three services,
   # not one worker handling everything, so load on one never delays another:
-  #   - miravelt-celery-worker: scheduled batch pipelines
+  #   - velar-celery-worker: scheduled batch pipelines
   #     (routers/pipelines.py) + the retraining executor
   #     (feedback/retraining_queue.py), queue "celery" (Celery's default).
-  #   - miravelt-celery-worker-statements: statement processing
+  #   - velar-celery-worker-statements: statement processing
   #     (tasks/statement_tasks.py), queue "statements" - this is now on the
   #     critical path for every statement upload (routers/statements.py
   #     dispatches to it instead of in-process BackgroundTasks), not an
@@ -103,22 +103,22 @@ services:
   #     actual Ollama throughput (scripts/stress_test.py) before trusting a
   #     number - a single GPU-backed Ollama instance is the real ceiling,
   #     not this worker.
-  #   - miravelt-celery-beat: the one scheduler (ARCHITECTURE.md §6/§8) -
+  #   - velar-celery-beat: the one scheduler (ARCHITECTURE.md §6/§8) -
   #     never run more than one replica of this service, or every
   #     scheduled job fires once per replica.
-  miravelt-celery-worker:
+  velar-celery-worker:
     build: .
-    container_name: miravelt-celery-worker
+    container_name: velar-celery-worker
     command: celery -A tasks.celery_app worker --loglevel=info --concurrency=2 -Q celery
     environment:
       - MONGODB_URI=${MONGODB_URI:?MONGODB_URI must be set}
-      - MONGODB_DB_NAME=${MONGODB_DB_NAME:-miravelt}
+      - MONGODB_DB_NAME=${MONGODB_DB_NAME:-velar}
       - MILVUS_URI=${MILVUS_URI:?MILVUS_URI must be set}
       - OLLAMA_URI=${OLLAMA_URI:-}
       - OLLAMA_HOSTS=${OLLAMA_HOSTS:-}
       - EMBED_MODEL=${EMBED_MODEL:?EMBED_MODEL must be set}
       - LLM_MODEL=${LLM_MODEL:?LLM_MODEL must be set}
-      - MIRAVELT_API_KEY=${MIRAVELT_API_KEY:?MIRAVELT_API_KEY must be set}
+      - VELAR_API_KEY=${VELAR_API_KEY:?VELAR_API_KEY must be set}
       - JWT_SECRET_KEY=${JWT_SECRET_KEY:?JWT_SECRET_KEY must be set}
       - REDIS_URI=${REDIS_URI:?REDIS_URI must be set to run the Celery worker/beat services}
     restart: always
@@ -142,19 +142,19 @@ services:
           cpus: "0.25"
           memory: 256m
 
-  miravelt-celery-worker-statements:
+  velar-celery-worker-statements:
     build: .
-    container_name: miravelt-celery-worker-statements
+    container_name: velar-celery-worker-statements
     command: celery -A tasks.celery_app worker --loglevel=info --concurrency=${STATEMENT_WORKER_CONCURRENCY:-2} -Q statements
     environment:
       - MONGODB_URI=${MONGODB_URI:?MONGODB_URI must be set}
-      - MONGODB_DB_NAME=${MONGODB_DB_NAME:-miravelt}
+      - MONGODB_DB_NAME=${MONGODB_DB_NAME:-velar}
       - MILVUS_URI=${MILVUS_URI:?MILVUS_URI must be set}
       - OLLAMA_URI=${OLLAMA_URI:-}
       - OLLAMA_HOSTS=${OLLAMA_HOSTS:-}
       - EMBED_MODEL=${EMBED_MODEL:?EMBED_MODEL must be set}
       - LLM_MODEL=${LLM_MODEL:?LLM_MODEL must be set}
-      - MIRAVELT_API_KEY=${MIRAVELT_API_KEY:?MIRAVELT_API_KEY must be set}
+      - VELAR_API_KEY=${VELAR_API_KEY:?VELAR_API_KEY must be set}
       - JWT_SECRET_KEY=${JWT_SECRET_KEY:?JWT_SECRET_KEY must be set}
       - REDIS_URI=${REDIS_URI:?REDIS_URI must be set}
     restart: always
@@ -181,17 +181,17 @@ services:
           cpus: "0.5"
           memory: 512m
 
-  miravelt-celery-beat:
+  velar-celery-beat:
     build: .
-    container_name: miravelt-celery-beat
+    container_name: velar-celery-beat
     command: celery -A tasks.celery_app beat --loglevel=info
     environment:
       - MONGODB_URI=${MONGODB_URI:?MONGODB_URI must be set}
-      - MONGODB_DB_NAME=${MONGODB_DB_NAME:-miravelt}
+      - MONGODB_DB_NAME=${MONGODB_DB_NAME:-velar}
       - MILVUS_URI=${MILVUS_URI:?MILVUS_URI must be set}
       - EMBED_MODEL=${EMBED_MODEL:?EMBED_MODEL must be set}
       - LLM_MODEL=${LLM_MODEL:?LLM_MODEL must be set}
-      - MIRAVELT_API_KEY=${MIRAVELT_API_KEY:?MIRAVELT_API_KEY must be set}
+      - VELAR_API_KEY=${VELAR_API_KEY:?VELAR_API_KEY must be set}
       - JWT_SECRET_KEY=${JWT_SECRET_KEY:?JWT_SECRET_KEY must be set}
       - REDIS_URI=${REDIS_URI:?REDIS_URI must be set to run the Celery worker/beat services}
     restart: always
@@ -220,7 +220,7 @@ services:
   # ---- Redis (optional, commented out by default) ----
   # Same posture as Mongo/Milvus/Ollama: this file assumes Redis is already
   # running somewhere externally-managed, with REDIS_URI pointed at it - see
-  # the comment on miravelt-backend's REDIS_URI above. If you don't have one
+  # the comment on velar-backend's REDIS_URI above. If you don't have one
   # yet and want this compose file to run it instead, uncomment this block
   # and set REDIS_URI=redis://redis:6379/0 in your .env. Lightweight enough
   # (one container + one volume) that running it here is a reasonable
@@ -230,7 +230,7 @@ services:
   # redis:
   #   image: redis:7-alpine
   #   command: redis-server --requirepass ${REDIS_PASSWORD:?REDIS_PASSWORD must be set}
-  #   container_name: miravelt-redis
+  #   container_name: velar-redis
   #   restart: always
   #   volumes:
   #     - redis_data:/data

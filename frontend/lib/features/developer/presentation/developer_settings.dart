@@ -163,7 +163,7 @@ class _DeveloperSettingsSheetState extends ConsumerState<_DeveloperSettingsSheet
               const SizedBox(height: 18),
               Text('API server', style: AppTypography.captionStrong.copyWith(color: AppColors.textMuted)),
               const SizedBox(height: 10),
-              MiraveltSegmentedControl<ApiEnvironment>(
+              VelarSegmentedControl<ApiEnvironment>(
                 value: environment,
                 options: [for (final e in ApiEnvironment.values) (e, e.label)],
                 onChanged: _switchEnvironment,
@@ -277,7 +277,7 @@ class _DeveloperSettingsSheetState extends ConsumerState<_DeveloperSettingsSheet
 
 /// Build facts a tester needs when a release APK misbehaves: which build this
 /// is, and whether a real API key was compiled in (a build without
-/// --dart-define=MIRAVELT_API_KEY silently falls back to the test placeholder,
+/// --dart-define=VELAR_API_KEY silently falls back to the test placeholder,
 /// the same key a fresh backend .env ships with - fine locally, never in production).
 class _BuildInfo extends StatelessWidget {
   const _BuildInfo();

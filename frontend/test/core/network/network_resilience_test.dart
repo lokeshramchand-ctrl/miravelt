@@ -2,11 +2,11 @@ import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:miravelt/core/network/api_client.dart';
-import 'package:miravelt/core/network/api_exception.dart';
-import 'package:miravelt/core/network/auth_interceptor.dart';
-import 'package:miravelt/core/storage/token_storage.dart';
-import 'package:miravelt/features/statements/data/jobs_repository.dart';
+import 'package:velar/core/network/api_client.dart';
+import 'package:velar/core/network/api_exception.dart';
+import 'package:velar/core/network/auth_interceptor.dart';
+import 'package:velar/core/storage/token_storage.dart';
+import 'package:velar/features/statements/data/jobs_repository.dart';
 
 import '../../support/fake_http_client_adapter.dart';
 import '../../support/fake_secure_storage_platform.dart';

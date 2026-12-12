@@ -1,4 +1,4 @@
-"""Concurrent load test against the running Miravelt backend.
+"""Concurrent load test against the running Velar backend.
 
 Usage:
     .venv/Scripts/python.exe scripts/stress_test.py
@@ -30,8 +30,8 @@ import uuid
 
 import httpx
 
-BASE_URL = os.environ.get("MIRAVELT_STRESS_BASE_URL", "http://localhost:8000")
-API_KEY = os.environ.get("MIRAVELT_API_KEY", "")
+BASE_URL = os.environ.get("VELAR_STRESS_BASE_URL", "http://localhost:8000")
+API_KEY = os.environ.get("VELAR_API_KEY", "")
 TOTAL_REQUESTS = 500
 CONCURRENCY = 50
 MOCK_STATEMENT_PATH = os.path.join(os.path.dirname(__file__), "..", "mock", "gpay_statement_20260101_20260630.pdf")
@@ -53,7 +53,7 @@ async def fire_login(client: httpx.AsyncClient, results: list, sem: asyncio.Sema
         try:
             resp = await client.post(
                 f"{BASE_URL}/auth/login",
-                headers={"X-Miravelt-API-Key": API_KEY, "Content-Type": "application/json"},
+                headers={"X-Velar-API-Key": API_KEY, "Content-Type": "application/json"},
                 json={"email": "stress-test@example.com", "password": "wrong-password"},
             )
             results.append((resp.status_code, time.perf_counter() - start))
@@ -111,7 +111,7 @@ async def _register_user(client: httpx.AsyncClient) -> str:
     cleanup. Returns a bearer access token."""
     email = f"stress-test-{uuid.uuid4().hex[:12]}@example.com"
     password = "StressTest123!"
-    headers = {"X-Miravelt-API-Key": API_KEY, "Content-Type": "application/json"}
+    headers = {"X-Velar-API-Key": API_KEY, "Content-Type": "application/json"}
     register = await client.post(f"{BASE_URL}/auth/register", headers=headers, json={"email": email, "password": password})
     register.raise_for_status()
     login = await client.post(f"{BASE_URL}/auth/login", headers=headers, json={"email": email, "password": password})
@@ -129,7 +129,7 @@ async def _upload_and_wait(
         start = time.perf_counter()
         try:
             token = await _register_user(client)
-            headers = {"X-Miravelt-API-Key": API_KEY, "Authorization": f"Bearer {token}"}
+            headers = {"X-Velar-API-Key": API_KEY, "Authorization": f"Bearer {token}"}
             with open(MOCK_STATEMENT_PATH, "rb") as f:
                 upload = await client.post(
                     f"{BASE_URL}/statements/upload",

@@ -13,7 +13,7 @@ services:
       # share of Docker's memory; on a loaded machine it was measured taking
       # 2m59s to answer, blowing past even a 20s timeout while mongod itself
       # accepted connections on :27017 in under a tenth of a second. That
-      # false "unhealthy" is not cosmetic - miravelt-backend gates on
+      # false "unhealthy" is not cosmetic - velar-backend gates on
       # `depends_on: mongodb: condition: service_healthy`, so a flapping
       # check stops the backend starting at all.
       #
@@ -130,7 +130,7 @@ services:
   # Backs core/cache.py's response caching, core/rate_limiter.py's
   # distributed rate-limit storage, and tasks/celery_app.py's broker.
   # Required (core/config.py) - statement upload dispatches via Celery
-  # (tasks/statement_tasks.py), so miravelt-backend itself now needs this
+  # (tasks/statement_tasks.py), so velar-backend itself now needs this
   # reachable too, not just the celery-worker*/celery-beat services below.
   redis:
     image: redis:7-alpine
@@ -146,11 +146,11 @@ services:
       timeout: 5s
       retries: 5
 
-  miravelt-backend:
+  velar-backend:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: miravelt-backend
+    container_name: velar-backend
     working_dir: /app
     # Bind-mounting the repo here is intentional and dev-only: it lets you
     # edit code on the host and see it reflected without rebuilding the
@@ -194,7 +194,7 @@ services:
       - ALL
 
   # ---- Celery workers + beat (tasks/celery_app.py) ----
-  # Same image as miravelt-backend, different entrypoint/queue - celery-worker
+  # Same image as velar-backend, different entrypoint/queue - celery-worker
   # runs the scheduled batch pipelines (routers/pipelines.py) + the
   # retraining executor (feedback/retraining_queue.py) on the default
   # "celery" queue; celery-worker-statements runs statement processing
@@ -205,7 +205,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: miravelt-celery-worker
+    container_name: velar-celery-worker
     working_dir: /app
     volumes:
       - .:/app
@@ -243,7 +243,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: miravelt-celery-worker-statements
+    container_name: velar-celery-worker-statements
     working_dir: /app
     volumes:
       - .:/app
@@ -275,7 +275,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: miravelt-celery-beat
+    container_name: velar-celery-beat
     working_dir: /app
     volumes:
       - .:/app

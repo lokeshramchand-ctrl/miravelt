@@ -12,7 +12,7 @@ import '../../../shared/widgets/choice_pill.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/error_retry.dart';
 import '../../../shared/widgets/skeleton.dart';
-import '../../../shared/widgets/miravelt_list_row.dart';
+import '../../../shared/widgets/velar_list_row.dart';
 import '../../statements/domain/statement.dart';
 import '../../statements/domain/transaction.dart';
 import '../../statements/presentation/period_providers.dart';
@@ -110,7 +110,7 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
                             // A plain hairline-divided list - the day header groups it, no box needed.
                             for (final (i, txn) in group.transactions.indexed) ...[
                               if (i > 0) Divider(height: 1, indent: 56, color: AppColors.hairline),
-                              MiraveltListRow(
+                              VelarListRow(
                                 avatarInitials: (txn.merchant?.isNotEmpty ?? false) ? txn.merchant![0].toUpperCase() : '?',
                                 avatarTint: AppColors.forCategory(txn.category ?? '').withValues(alpha: AppColors.isDark ? 0.2 : 0.12),
                                 avatarInk: AppColors.forCategory(txn.category ?? ''),

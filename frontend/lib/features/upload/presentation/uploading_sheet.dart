@@ -19,7 +19,7 @@ import 'upload_state.dart';
 /// or the Period switcher's "Add a statement" row.
 Future<void> startUploadFlow(BuildContext context, WidgetRef ref) async {
   ref.read(uploadControllerProvider.notifier).reset();
-  await showMiraveltSheet<void>(
+  await showVelarSheet<void>(
     context,
     child: const _UploadingSheetBody(),
   );

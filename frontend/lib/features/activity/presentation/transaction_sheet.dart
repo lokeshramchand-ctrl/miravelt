@@ -20,7 +20,7 @@ const _kTransactionCategories = [
 ];
 
 Future<void> showTransactionSheet(BuildContext context, Transaction transaction) {
-  return showMiraveltSheet<void>(context, child: _TransactionSheetBody(transaction: transaction));
+  return showVelarSheet<void>(context, child: _TransactionSheetBody(transaction: transaction));
 }
 
 class _TransactionSheetBody extends ConsumerStatefulWidget {
@@ -60,7 +60,7 @@ class _TransactionSheetBodyState extends ConsumerState<_TransactionSheetBody> {
             correctedCategory: correctedCategory,
             confidence: 1.0,
           );
-      setState(() => _feedbackResult = recorded ? 'Thanks - your correction trains Miravelt\'s merchant memory.' : 'Thanks for confirming.');
+      setState(() => _feedbackResult = recorded ? 'Thanks - your correction trains Velar\'s merchant memory.' : 'Thanks for confirming.');
     } catch (_) {
       setState(() => _feedbackResult = "Couldn't record your feedback. Please try again.");
     } finally {
@@ -233,7 +233,7 @@ class _TransactionSheetBodyState extends ConsumerState<_TransactionSheetBody> {
             ],
           ),
           const SizedBox(height: 12),
-          Center(child: Text("Your correction trains Miravelt's merchant memory.", textAlign: TextAlign.center, style: AppTypography.caption.copyWith(color: AppColors.textMuted))),
+          Center(child: Text("Your correction trains Velar's merchant memory.", textAlign: TextAlign.center, style: AppTypography.caption.copyWith(color: AppColors.textMuted))),
         ],
       ],
     );
@@ -338,7 +338,7 @@ class _ExplainPanel extends StatelessWidget {
   if (category == 'Uncategorized' || confidence == 0) {
     return (
       label: 'NOT MATCHED',
-      body: "Miravelt doesn't recognise $payee as a merchant or a type of business, so this is left uncategorized "
+      body: "Velar doesn't recognise $payee as a merchant or a type of business, so this is left uncategorized "
           "rather than guessed. Use Wrong category to teach it - every $payee payment updates with it.",
     );
   }

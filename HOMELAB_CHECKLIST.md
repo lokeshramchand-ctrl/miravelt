@@ -11,7 +11,7 @@ against the state of the repo after statement processing moved onto Celery/Redis
 - [ ] Load-test first, don't guess a number: run `scripts/stress_test.py` against the real
       homelab box (not this sandbox) — plain `python scripts/stress_test.py` for raw
       `/live`/`/health` throughput, then `python scripts/stress_test.py --with-uploads` (set
-      `MIRAVELT_STRESS_BASE_URL`/`MIRAVELT_API_KEY` env vars first) to run real statement uploads
+      `VELAR_STRESS_BASE_URL`/`VELAR_API_KEY` env vars first) to run real statement uploads
       through the actual Celery dispatch, timed start-to-`COMPLETED`. That second number — not a
       guess — is what `STATEMENT_WORKER_CONCURRENCY` should be set from. Note the script's own
       warning: upload is rate-limited 10/minute *per source IP*, so running it from one machine
@@ -29,10 +29,10 @@ application:
 
 | Service | Role | Replicas |
 |---|---|---|
-| `miravelt-backend` | FastAPI API | **Now safe to run >1** — statement processing no longer runs in this process (`tasks/statement_tasks.py`), so the old "exactly one process" constraint is gone. Start with 2 behind Coolify's proxy once load-tested. |
-| `miravelt-celery-worker` | Batch pipelines + retraining, queue `celery` | 1 is fine to start; pipelines run on a schedule (hours), not per-request. |
-| `miravelt-celery-worker-statements` | Statement processing, queue `statements` | On the critical path for every upload now. `STATEMENT_WORKER_CONCURRENCY` env var controls concurrency — tune against real Ollama throughput (§0). |
-| `miravelt-celery-beat` | The one scheduler | **Must stay exactly 1 replica, always.** Running two means every scheduled job (pipelines, the stale-job sweep, retraining check) fires twice. Coolify's "replicas" setting for this specific service must never be touched. |
+| `velar-backend` | FastAPI API | **Now safe to run >1** — statement processing no longer runs in this process (`tasks/statement_tasks.py`), so the old "exactly one process" constraint is gone. Start with 2 behind Coolify's proxy once load-tested. |
+| `velar-celery-worker` | Batch pipelines + retraining, queue `celery` | 1 is fine to start; pipelines run on a schedule (hours), not per-request. |
+| `velar-celery-worker-statements` | Statement processing, queue `statements` | On the critical path for every upload now. `STATEMENT_WORKER_CONCURRENCY` env var controls concurrency — tune against real Ollama throughput (§0). |
+| `velar-celery-beat` | The one scheduler | **Must stay exactly 1 replica, always.** Running two means every scheduled job (pipelines, the stale-job sweep, retraining check) fires twice. Coolify's "replicas" setting for this specific service must never be touched. |
 
 MongoDB, Milvus, Ollama, and Redis are **not** in `docker-compose_production.yaml` — per the
 comments in that file, production points at externally-managed instances (your homelab's
@@ -45,7 +45,7 @@ whatever your homelab uses) before first deploy.
 Required (app fails to start / `docker-compose`'s `:?` fails without these):
 
 ```
-MONGODB_URI, MILVUS_URI, EMBED_MODEL, LLM_MODEL, MIRAVELT_API_KEY, JWT_SECRET_KEY, REDIS_URI
+MONGODB_URI, MILVUS_URI, EMBED_MODEL, LLM_MODEL, VELAR_API_KEY, JWT_SECRET_KEY, REDIS_URI
 ```
 
 `REDIS_URI` is **newly required** as of this change — it used to be optional (caching/rate-limit
@@ -59,8 +59,8 @@ run it than point at something else.
 Strongly recommended, not enforced by a startup check:
 
 - `ADMIN_API_KEY` — gates `routers/admin.py` and `routers/pipelines.py`. Leave unset and those
-  404/503 rather than silently falling back to `MIRAVELT_API_KEY` (never let that fallback happen —
-  `MIRAVELT_API_KEY` ships inside the mobile app binary and is trivially extractable).
+  404/503 rather than silently falling back to `VELAR_API_KEY` (never let that fallback happen —
+  `VELAR_API_KEY` ships inside the mobile app binary and is trivially extractable).
 - `STATEMENT_WORKER_CONCURRENCY` — defaults to 2 in the compose file; set explicitly once you've
   load-tested (§0).
 - `MONGODB_MAX_POOL_SIZE` — defaults to 50 per backend/worker process. With N backend replicas +
@@ -75,7 +75,7 @@ Bootstrap the first admin account once, from a shell with access to the deployed
 
 This is the part that actually matters with a public IP attached to homelab hardware:
 
-- [ ] **Only `miravelt-backend`'s port should ever be reachable from the public IP.** MongoDB,
+- [ ] **Only `velar-backend`'s port should ever be reachable from the public IP.** MongoDB,
       Milvus, Ollama, and Redis must be reachable *only* on the internal/private network Coolify's
       containers share — never port-forwarded on the router, never bound to a public interface.
 - [ ] Coolify's built-in Traefik handles TLS (Let's Encrypt) for the backend's public domain —
@@ -86,7 +86,7 @@ This is the part that actually matters with a public IP attached to homelab hard
       enforced on what arrives through Traefik, and `FORWARDED_ALLOW_IPS=*` (the compose default)
       trusts forwarded headers from every peer that can connect. To narrow it, set
       `FORWARDED_ALLOW_IPS` to Traefik's container IP.
-- [ ] Security events are on the `miravelt.security` logger as `security_event=<name> ip=... path=...`
+- [ ] Security events are on the `velar.security` logger as `security_event=<name> ip=... path=...`
       lines: `login_failed`, `login_locked`, `login_success`, `refresh_token_reuse` (CRITICAL),
       `password_reset`, `denied` (every 401/403/429), `server_error`, `https_required`, and
       `suspicious_ip` (CRITICAL, one IP passing `SUSPICIOUS_IP_DENIAL_LIMIT` denials). Alert on
@@ -105,7 +105,7 @@ This is the part that actually matters with a public IP attached to homelab hard
 
 ## 4. Health checks
 
-Wire Coolify's health check for `miravelt-backend` to `GET /ready`, not `/live`:
+Wire Coolify's health check for `velar-backend` to `GET /ready`, not `/live`:
 
 - `/live` — process is alive, no dependency checks. Use for Coolify's "is the container running"
   liveness probe only.
@@ -142,20 +142,20 @@ Nothing in this repo does automated backups — that's entirely an operator/home
 - [ ] Watch disk space on the Mongo/Milvus volumes and GPU memory/utilization on the Ollama box —
       none of this app's own code monitors host resources.
 - [ ] `PDF_RETENTION_DAYS` (default 90) only actually deletes anything if the decay/retention
-      pipeline runs on schedule — confirm `miravelt-celery-beat` is up and its `retention/cleanup`
+      pipeline runs on schedule — confirm `velar-celery-beat` is up and its `retention/cleanup`
       schedule is firing (check `/admin/jobs` or logs), not just that the setting exists.
 
 ## 7. Rollout / updates
 
-- [ ] `miravelt-backend` can now be rolled/restarted one replica at a time safely (the old
+- [ ] `velar-backend` can now be rolled/restarted one replica at a time safely (the old
       single-process constraint is gone) — use Coolify's rolling restart rather than taking the
       whole app down.
-- [ ] `miravelt-celery-worker` / `miravelt-celery-worker-statements`: Celery's default is to let a
+- [ ] `velar-celery-worker` / `velar-celery-worker-statements`: Celery's default is to let a
       worker finish its current task on `SIGTERM` before exiting — make sure Coolify's stop grace
       period is long enough to cover a real statement job (several minutes, not Docker's default
       10s) or an in-flight job gets killed and has to wait for the stale-job sweep
       (`STATEMENT_STALE_JOB_TIMEOUT_MINUTES`, default 20 min) to recover it.
-- [ ] `miravelt-celery-beat`: restart it too, but never scale it — see §1's warning.
+- [ ] `velar-celery-beat`: restart it too, but never scale it — see §1's warning.
 - [ ] CI (`.github/workflows/ci.yml`) already triggers a Coolify webhook on `main` (staging) and on
       a `vX.Y.Z` tag (production, gated by a required-reviewers GitHub Environment) — confirm
       `COOLIFY_STAGING_WEBHOOK_URL` / `COOLIFY_PRODUCTION_WEBHOOK_URL` are actually set as repo
@@ -163,7 +163,7 @@ Nothing in this repo does automated backups — that's entirely an operator/home
 
 ## 8. Secrets hygiene
 
-- `MIRAVELT_API_KEY`, `ADMIN_API_KEY`, `JWT_SECRET_KEY`, and the Mongo/Redis connection strings
+- `VELAR_API_KEY`, `ADMIN_API_KEY`, `JWT_SECRET_KEY`, and the Mongo/Redis connection strings
   live only in Coolify's secret store / environment config — never committed, never echoed into
   Coolify build logs.
 - Rotate `JWT_SECRET_KEY` only with awareness it invalidates every existing session (every issued
@@ -183,5 +183,5 @@ Once the above is live, confirm end-to-end before calling it done:
    that the API accepted the upload).
 3. Trigger one pipeline manually (`POST /v1/pipelines/behavior/run-all`, admin-key gated) and
    confirm it completes — proves the `celery` queue worker is also alive.
-4. Check `miravelt-celery-beat` logs show the scheduled tasks actually firing on their intervals,
+4. Check `velar-celery-beat` logs show the scheduled tasks actually firing on their intervals,
    not just that the process is up.

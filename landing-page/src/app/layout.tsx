@@ -51,7 +51,7 @@ export const metadata: Metadata = {
   },
   description: LONG_DESCRIPTION,
   keywords: [
-    "Miravelt",
+    "Velar",
     "personal finance app",
     "automatic transaction categorization",
     "spending insights",

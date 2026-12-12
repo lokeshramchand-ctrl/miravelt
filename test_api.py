@@ -33,13 +33,13 @@ logging.basicConfig(
     format="%(asctime)s 🧪 [TEST] %(levelname)s: %(message)s",
     datefmt="%H:%M:%S"
 )
-logger = logging.getLogger("miravelt_test_suite")
+logger = logging.getLogger("velar_test_suite")
 
 # The required Phase 15 authorization header - whatever key this run's
 # environment configured (CI sets its own; a local .env has another).
-VALID_API_KEY = settings.MIRAVELT_API_KEY
+VALID_API_KEY = settings.VELAR_API_KEY
 HEADERS = {
-    "X-Miravelt-API-Key": VALID_API_KEY,
+    "X-Velar-API-Key": VALID_API_KEY,
     "Content-Type": "application/json"
 }
 
@@ -150,7 +150,7 @@ def test_security_valid_key_missing_jwt(client):
 def test_pipeline_endpoints_disabled_without_admin_key(client):
     """routers/pipelines.py (behavior profiling, embedding sync, decay
     sweep, clustering, graph rebuild) run expensive, system-wide batch jobs
-    with no per-user scope - MIRAVELT_API_KEY alone can't gate them, since it
+    with no per-user scope - VELAR_API_KEY alone can't gate them, since it
     ships inside every client app binary and is trivially extractable. With
     ADMIN_API_KEY unset (the default), they must be unreachable - not fall
     back to being open to anyone holding the app's API key."""
@@ -164,7 +164,7 @@ def test_pipeline_endpoint_requires_correct_admin_key(client, monkeypatch):
     monkeypatch.setattr(settings, "ADMIN_API_KEY", "test-admin-key-for-pipelines")
 
     wrong_key_res = client.post(
-        "/v1/pipelines/decay/sweep", headers={**HEADERS, "X-Miravelt-Admin-Key": "wrong-key"}
+        "/v1/pipelines/decay/sweep", headers={**HEADERS, "X-Velar-Admin-Key": "wrong-key"}
     )
     assert wrong_key_res.status_code == 403
     logger.info("Wrong admin key correctly rejected with 403.")
@@ -174,7 +174,7 @@ def test_pipeline_endpoint_requires_correct_admin_key(client, monkeypatch):
     logger.info("Missing admin key (API key alone) correctly rejected with 403.")
 
     correct_key_res = client.post(
-        "/v1/pipelines/decay/sweep", headers={**HEADERS, "X-Miravelt-Admin-Key": "test-admin-key-for-pipelines"}
+        "/v1/pipelines/decay/sweep", headers={**HEADERS, "X-Velar-Admin-Key": "test-admin-key-for-pipelines"}
     )
     assert correct_key_res.status_code == 200
     logger.info("Correct admin key accepted; pipeline endpoint ran.")
@@ -333,7 +333,7 @@ def test_memory_engine_lifecycle(client, auth_headers, monkeypatch):
     # holding just the app key is refused.
     monkeypatch.setattr(settings, "ADMIN_API_KEY", "test-admin-key-for-memory")
     assert client.post("/memory/update", json=payload, headers=auth_headers).status_code == 403
-    admin_headers = {**auth_headers, "X-Miravelt-Admin-Key": "test-admin-key-for-memory"}
+    admin_headers = {**auth_headers, "X-Velar-Admin-Key": "test-admin-key-for-memory"}
 
     # Encounter 1: Should be EPHEMERAL
     res1 = client.post("/memory/update", json=payload, headers=admin_headers)
@@ -607,7 +607,7 @@ def test_auth_login_locks_per_email_after_repeated_failures(client, sent_emails)
 
 
 def test_security_log_records_failures_and_flags_repeat_offenders(client, caplog, monkeypatch):
-    """Failed logins and denials land on the miravelt.security logger, and an
+    """Failed logins and denials land on the velar.security logger, and an
     IP that keeps getting denied raises exactly one suspicious_ip alert."""
     from limits import parse as parse_limit
 
@@ -615,7 +615,7 @@ def test_security_log_records_failures_and_flags_repeat_offenders(client, caplog
 
     limiter.reset()
     monkeypatch.setattr(request_context, "_SUSPICIOUS_IP_LIMIT", parse_limit("3/minute"))
-    caplog.set_level(logging.INFO, logger="miravelt.security")
+    caplog.set_level(logging.INFO, logger="velar.security")
     try:
         email = f"ghost_{uuid.uuid4().hex[:10]}@example.com"
         client.post("/auth/login", json={"email": email, "password": "WrongPassword!"}, headers=HEADERS)
@@ -624,7 +624,7 @@ def test_security_log_records_failures_and_flags_repeat_offenders(client, caplog
     finally:
         limiter.reset()
 
-    lines = [r.getMessage() for r in caplog.records if r.name == "miravelt.security"]
+    lines = [r.getMessage() for r in caplog.records if r.name == "velar.security"]
     assert any("security_event=login_failed" in line and "known_user=False" in line for line in lines)
     assert email not in "\n".join(lines)  # only a hash of the account is logged
     assert sum("security_event=denied" in line for line in lines) == 5
@@ -845,7 +845,7 @@ def test_categorize_and_analytics_reject_jwt_without_api_key(client, auth_user):
 def _auth_headers_no_content_type(auth_user):
     """Multipart uploads must not carry the JSON Content-Type from HEADERS -
     httpx sets the correct multipart boundary header itself."""
-    return {"X-Miravelt-API-Key": VALID_API_KEY, "Authorization": f"Bearer {auth_user['access_token']}"}
+    return {"X-Velar-API-Key": VALID_API_KEY, "Authorization": f"Bearer {auth_user['access_token']}"}
 
 def _upload_mock_statement(client, auth_user, password=None):
     with open(MOCK_STATEMENT_PATH, "rb") as f:
@@ -1004,7 +1004,7 @@ def test_feedback_correction_updates_the_transaction(client, auth_user, auth_hea
 def test_feedback_correction_propagates_to_same_merchant(client, auth_user, auth_headers, processed_statement):
     """Correcting one transaction's category should recategorize every
     other transaction from the same merchant too - not leave siblings
-    stuck on the old category. Matches the app's own "trains Miravelt's
+    stuck on the old category. Matches the app's own "trains Velar's
     merchant memory" framing (transaction_sheet.dart)."""
     logger.info("Verifying a feedback correction propagates to every transaction from the same merchant.")
     headers = _auth_headers_no_content_type(auth_user)
@@ -1169,7 +1169,7 @@ def test_statement_ownership_enforced(client, processed_statement):
     )
     assert reg.status_code == 201
     other_token, _ = create_access_token(reg.json()["id"])
-    other_headers = {"X-Miravelt-API-Key": VALID_API_KEY, "Authorization": f"Bearer {other_token}"}
+    other_headers = {"X-Velar-API-Key": VALID_API_KEY, "Authorization": f"Bearer {other_token}"}
 
     response = client.get(f"/statements/{processed_statement['statement_id']}", headers=other_headers)
     assert response.status_code == 404
@@ -1397,7 +1397,7 @@ def test_users_me_and_patch(client, auth_user):
 # Multipart uploads must not carry HEADERS' JSON Content-Type: it replaces
 # the multipart boundary header httpx sets, and the server then sees no form
 # fields at all (422 "Field required" for every one of them).
-MULTIPART_HEADERS = {"X-Miravelt-API-Key": VALID_API_KEY}
+MULTIPART_HEADERS = {"X-Velar-API-Key": VALID_API_KEY}
 
 def _publish_release(client, version_code, version_name="1.0.0", apk_bytes=b"PK\x03\x04fake-apk-bytes-for-testing", filename="app.apk"):
     files = {"apk": (filename, io.BytesIO(apk_bytes), "application/vnd.android.package-archive")}
@@ -1406,7 +1406,7 @@ def _publish_release(client, version_code, version_name="1.0.0", apk_bytes=b"PK\
         "/app/releases",
         files=files,
         data=data,
-        headers={**MULTIPART_HEADERS, "X-Miravelt-Admin-Key": "test-admin-key-for-app-updates"},
+        headers={**MULTIPART_HEADERS, "X-Velar-Admin-Key": "test-admin-key-for-app-updates"},
     )
 
 def test_app_updates_latest_version_404_before_any_release(client, monkeypatch):
@@ -1536,7 +1536,7 @@ def _fresh_user(client, role=None):
 def test_admin_cannot_deactivate_or_delete_own_account(client, monkeypatch):
     monkeypatch.setattr(settings, "ADMIN_API_KEY", "test-admin-key-for-admin-users")
     admin = _fresh_user(client, role="admin")
-    headers = {**HEADERS, "Authorization": f"Bearer {admin['access_token']}", "X-Miravelt-Admin-Key": "test-admin-key-for-admin-users"}
+    headers = {**HEADERS, "Authorization": f"Bearer {admin['access_token']}", "X-Velar-Admin-Key": "test-admin-key-for-admin-users"}
     assert client.patch(f"/admin/users/{admin['user_id']}/active?active=false", headers=headers).status_code == 400
     assert client.delete(f"/admin/users/{admin['user_id']}", headers=headers).status_code == 400
     # Reactivating yourself and acting on someone else still work.
@@ -1548,7 +1548,7 @@ def test_admin_cannot_deactivate_or_delete_own_account(client, monkeypatch):
 def test_admin_users_list_is_paginated(client, monkeypatch):
     monkeypatch.setattr(settings, "ADMIN_API_KEY", "test-admin-key-for-admin-users")
     admin = _fresh_user(client, role="admin")
-    headers = {**HEADERS, "Authorization": f"Bearer {admin['access_token']}", "X-Miravelt-Admin-Key": "test-admin-key-for-admin-users"}
+    headers = {**HEADERS, "Authorization": f"Bearer {admin['access_token']}", "X-Velar-Admin-Key": "test-admin-key-for-admin-users"}
     body = client.get("/admin/users?page=1&page_size=1", headers=headers).json()
     assert len(body["items"]) == 1 and body["page_size"] == 1
     assert body["total"] >= 1 and body["total_pages"] == body["total"]

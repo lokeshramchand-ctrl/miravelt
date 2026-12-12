@@ -156,7 +156,7 @@ class _SignalsScreenState extends ConsumerState<SignalsScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              "Signals are written from your computed analytics only. If a figure isn't in your statement, Miravelt won't claim it.",
+              "Signals are written from your computed analytics only. If a figure isn't in your statement, Velar won't claim it.",
               textAlign: TextAlign.center,
               style: AppTypography.caption.copyWith(color: AppColors.textMuted),
             ),

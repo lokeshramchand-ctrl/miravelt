@@ -1,5 +1,5 @@
 """
-Celery application: task queue + beat scheduler for miravelt-backend's batch
+Celery application: task queue + beat scheduler for velar-backend's batch
 pipelines (routers/pipelines.py), the retraining-queue executor
 (feedback/retraining_queue.py), and statement processing
 (tasks/statement_tasks.py, dispatched from routers/statements.py).
@@ -39,7 +39,7 @@ from milvus.insert_vectors import vector_store
 logger = logging.getLogger(__name__)
 
 celery_app = Celery(
-    "miravelt",
+    "velar",
     broker=settings.REDIS_URI,
     backend=settings.REDIS_URI,
     include=["tasks.pipeline_tasks", "tasks.retraining_tasks", "tasks.statement_tasks"],

@@ -71,8 +71,8 @@ def write_png(image, path):
 
 def write_webmanifest(path):
     manifest = {
-        "name": "Miravelt Admin",
-        "short_name": "Miravelt Admin",
+        "name": "Velar Admin",
+        "short_name": "Velar Admin",
         "icons": [
             {"src": "/android-chrome-192x192.png", "sizes": "192x192", "type": "image/png"},
             {"src": "/android-chrome-512x512.png", "sizes": "512x512", "type": "image/png"},

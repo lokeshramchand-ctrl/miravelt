@@ -1,4 +1,4 @@
-# Product Requirements - Miravelt
+# Product Requirements - Velar
 
 **Status:** pre-production. The backend, mobile app and admin dashboard are built and run on a
 local Docker stack. No production deployment exists yet.
@@ -20,7 +20,7 @@ many users won't give.
 ## 2. Product
 
 **"A financial analyst in your pocket."** The user adds a Google Pay transaction-statement PDF.
-Miravelt reads every transaction, names the merchants, categorises the spending, finds recurring
+Velar reads every transaction, names the merchants, categorises the spending, finds recurring
 payments and unusual spend, and explains it. There is no bank connection and no card access: the
 statement is the only input.
 
@@ -74,7 +74,7 @@ with a known limitation. **Open** = not built.
 | "Keep original PDFs" toggle: off means the backend stores only the extracted transactions | Shipped |
 | Reconciliation: computed sent/received totals are checked against the statement's own printed totals and shown | Shipped |
 | A job interrupted by a server restart ends as "failed - please upload again", never spins forever | Shipped |
-| Share a PDF from Google Pay straight into Miravelt | **Open** - the rejected-file screen describes it, but no share target is registered |
+| Share a PDF from Google Pay straight into Velar | **Open** - the rejected-file screen describes it, but no share target is registered |
 
 ### 5.3 Understanding a period
 

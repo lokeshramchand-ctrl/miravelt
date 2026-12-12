@@ -35,7 +35,7 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
   if (loginRes.status === 403) {
     const body = (await loginRes.json().catch(() => null)) as { error?: { detail?: string } } | null;
     return body?.error?.detail === "Email address is not verified"
-      ? { error: "Verify this account's email address in the Miravelt app first." }
+      ? { error: "Verify this account's email address in the Velar app first." }
       : { error: "This account is disabled." };
   }
   if (loginRes.status === 429) return { error: "Too many attempts. Please wait a moment and try again." };

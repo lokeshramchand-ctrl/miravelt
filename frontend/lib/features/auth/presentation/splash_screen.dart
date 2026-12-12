@@ -25,10 +25,10 @@ class SplashScreen extends ConsumerWidget {
           children: [
             // Wordmark only - the app's logo mark is deliberately not shown
             // inside the app (it lives on the launcher icon alone).
-            Text('Miravelt', style: AppTypography.wordmark.copyWith(color: AppColors.text)),
+            Text('Velar', style: AppTypography.wordmark.copyWith(color: AppColors.text)),
             const SizedBox(height: 28),
             if (unreachable) ...[
-              Text("Couldn't reach Miravelt.", style: AppTypography.caption.copyWith(color: AppColors.textMuted)),
+              Text("Couldn't reach Velar.", style: AppTypography.caption.copyWith(color: AppColors.textMuted)),
               const SizedBox(height: 16),
               PrimaryPillButton(
                 label: 'Try again',

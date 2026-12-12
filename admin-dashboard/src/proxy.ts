@@ -69,7 +69,7 @@ async function refreshTokens(
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "X-Miravelt-API-Key": process.env.MIRAVELT_API_KEY ?? "",
+        "X-Velar-API-Key": process.env.VELAR_API_KEY ?? "",
       },
       body: JSON.stringify({ refresh_token: refreshToken }),
       cache: "no-store",

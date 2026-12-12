@@ -10,7 +10,7 @@ logger = logging.getLogger(__name__)
 
 # One logger name for every security-relevant event, so log shipping/alerting
 # can filter on it: auth attempts, denials, rate limiting, server errors.
-security_logger = logging.getLogger("miravelt.security")
+security_logger = logging.getLogger("velar.security")
 _SUSPICIOUS_IP_LIMIT = parse_limit(settings.SUSPICIOUS_IP_DENIAL_LIMIT)
 
 

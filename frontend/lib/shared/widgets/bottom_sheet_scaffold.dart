@@ -7,7 +7,7 @@ import '../../core/theme/app_spacing.dart';
 
 /// Shows [child] as a modal bottom sheet: 28px top corners, drag handle,
 /// surface colour, opened on the root navigator so it covers the tab bar.
-Future<T?> showMiraveltSheet<T>(
+Future<T?> showVelarSheet<T>(
   BuildContext context, {
   required Widget child,
 
@@ -20,12 +20,12 @@ Future<T?> showMiraveltSheet<T>(
     isScrollControlled: isScrollControlled,
     backgroundColor: Colors.transparent,
     barrierColor: AppColors.scrimMedium,
-    builder: (context) => MiraveltSheetChrome(child: child),
+    builder: (context) => VelarSheetChrome(child: child),
   );
 }
 
-class MiraveltSheetChrome extends StatelessWidget {
-  const MiraveltSheetChrome({super.key, required this.child});
+class VelarSheetChrome extends StatelessWidget {
+  const VelarSheetChrome({super.key, required this.child});
 
   final Widget child;
 

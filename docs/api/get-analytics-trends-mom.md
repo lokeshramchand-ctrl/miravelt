@@ -10,12 +10,12 @@
 Intended to report month-over-month spending growth. **Currently half-mocked**: the current month's figure is a real query; the previous month's figure is a hardcoded constant.
 
 ## Authentication
-**Required.** `X-Miravelt-API-Key: miravelt_test_key_123`.
+**Required.** `X-Velar-API-Key: velar_test_key_123`.
 
 ## Headers
 | Header | Required | Value |
 |---|---|---|
-| `X-Miravelt-API-Key` | Yes | `miravelt_test_key_123` |
+| `X-Velar-API-Key` | Yes | `velar_test_key_123` |
 
 ## Request body
 None. No query parameters.
@@ -80,7 +80,7 @@ db.transactions.aggregate([
 ## Example request
 ```bash
 curl -s http://localhost:8000/v1/analytics/trends/mom \
-  -H "X-Miravelt-API-Key: miravelt_test_key_123"
+  -H "X-Velar-API-Key: velar_test_key_123"
 ```
 
 ## Example response

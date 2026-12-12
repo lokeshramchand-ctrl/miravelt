@@ -135,7 +135,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       TextSpan(
                         style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted),
                         children: [
-                          const TextSpan(text: 'New to Miravelt?  '),
+                          const TextSpan(text: 'New to Velar?  '),
                           TextSpan(text: 'Create an account', style: AppTypography.buttonSmall.copyWith(color: AppColors.accentDim)),
                         ],
                       ),
@@ -178,7 +178,7 @@ class _FieldLabel extends StatelessWidget {
 /// uses for its own Developer options.
 ///
 /// Deliberately shows the version rather than the wordmark: test/widget_test.dart
-/// asserts that exactly one widget renders the text "Miravelt" on first frame,
+/// asserts that exactly one widget renders the text "Velar" on first frame,
 /// and a wordmark here would satisfy that finder from the login screen and
 /// mask what it is actually checking.
 class _BuildStamp extends StatelessWidget {

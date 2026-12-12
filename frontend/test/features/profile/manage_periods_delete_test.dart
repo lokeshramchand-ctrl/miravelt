@@ -4,12 +4,12 @@ import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import 'package:miravelt/core/network/api_client.dart';
-import 'package:miravelt/core/providers/core_providers.dart';
-import 'package:miravelt/core/storage/token_storage.dart';
-import 'package:miravelt/features/profile/presentation/manage_periods_screen.dart';
-import 'package:miravelt/features/statements/domain/statement.dart';
-import 'package:miravelt/features/statements/presentation/period_providers.dart';
+import 'package:velar/core/network/api_client.dart';
+import 'package:velar/core/providers/core_providers.dart';
+import 'package:velar/core/storage/token_storage.dart';
+import 'package:velar/features/profile/presentation/manage_periods_screen.dart';
+import 'package:velar/features/statements/domain/statement.dart';
+import 'package:velar/features/statements/presentation/period_providers.dart';
 
 import '../../support/fake_http_client_adapter.dart';
 import '../../support/fake_secure_storage_platform.dart';

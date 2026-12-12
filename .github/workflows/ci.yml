@@ -95,12 +95,12 @@ jobs:
           --health-retries 5
     env:
       MONGODB_URI: "mongodb://localhost:27017/?authSource=admin"
-      MONGODB_DB_NAME: "miravelt_ci"
+      MONGODB_DB_NAME: "velar_ci"
       MILVUS_URI: "http://localhost:19530"
       REDIS_URI: "redis://localhost:6379/0"
       EMBED_MODEL: "nomic-embed-text"
       LLM_MODEL: "llama3"
-      MIRAVELT_API_KEY: "ci_test_key"
+      VELAR_API_KEY: "ci_test_key"
       JWT_SECRET_KEY: "ci_test_jwt_signing_key_at_least_32_characters_long"
       LOG_LEVEL: "WARNING"
       # ENVIRONMENT defaults to "production", which turns on HTTPS
@@ -153,12 +153,12 @@ jobs:
           failure-threshold: warning
 
       - name: Build image
-        run: docker build -t miravelt-backend:ci .
+        run: docker build -t velar-backend:ci .
 
       - name: Scan image for known vulnerabilities (Trivy)
         uses: aquasecurity/trivy-action@0.28.0
         with:
-          image-ref: miravelt-backend:ci
+          image-ref: velar-backend:ci
           severity: "CRITICAL,HIGH"
           exit-code: "0"  # informational for now - flip to "1" to hard-fail the build once triaged
           format: "table"

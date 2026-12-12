@@ -4,10 +4,10 @@ import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import 'package:miravelt/core/network/api_exception.dart';
-import 'package:miravelt/core/routing/app_router.dart';
-import 'package:miravelt/features/auth/presentation/auth_controller.dart';
-import 'package:miravelt/features/auth/presentation/auth_state.dart';
+import 'package:velar/core/network/api_exception.dart';
+import 'package:velar/core/routing/app_router.dart';
+import 'package:velar/features/auth/presentation/auth_controller.dart';
+import 'package:velar/features/auth/presentation/auth_state.dart';
 
 import '../../support/fake_secure_storage_platform.dart';
 

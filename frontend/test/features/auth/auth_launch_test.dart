@@ -3,14 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:miravelt/core/network/api_client.dart';
-import 'package:miravelt/core/network/api_exception.dart';
-import 'package:miravelt/core/network/auth_interceptor.dart';
-import 'package:miravelt/core/providers/core_providers.dart';
-import 'package:miravelt/core/storage/token_storage.dart';
-import 'package:miravelt/features/auth/presentation/auth_controller.dart';
-import 'package:miravelt/features/auth/presentation/auth_state.dart';
-import 'package:miravelt/features/auth/presentation/splash_screen.dart';
+import 'package:velar/core/network/api_client.dart';
+import 'package:velar/core/network/api_exception.dart';
+import 'package:velar/core/network/auth_interceptor.dart';
+import 'package:velar/core/providers/core_providers.dart';
+import 'package:velar/core/storage/token_storage.dart';
+import 'package:velar/features/auth/presentation/auth_controller.dart';
+import 'package:velar/features/auth/presentation/auth_state.dart';
+import 'package:velar/features/auth/presentation/splash_screen.dart';
 
 import '../../support/fake_http_client_adapter.dart';
 import '../../support/fake_secure_storage_platform.dart';
@@ -68,7 +68,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
 
-    expect(find.text("Couldn't reach Miravelt."), findsOneWidget);
+    expect(find.text("Couldn't reach Velar."), findsOneWidget);
     expect(find.text('Try again'), findsOneWidget);
 
     await tester.tap(find.text('Sign out'));

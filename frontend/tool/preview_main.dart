@@ -11,12 +11,12 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:miravelt/core/network/api_client.dart';
-import 'package:miravelt/core/providers/core_providers.dart';
-import 'package:miravelt/core/providers/settings_providers.dart';
-import 'package:miravelt/core/routing/app_router.dart';
-import 'package:miravelt/core/storage/token_storage.dart';
-import 'package:miravelt/main.dart';
+import 'package:velar/core/network/api_client.dart';
+import 'package:velar/core/providers/core_providers.dart';
+import 'package:velar/core/providers/settings_providers.dart';
+import 'package:velar/core/routing/app_router.dart';
+import 'package:velar/core/storage/token_storage.dart';
+import 'package:velar/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() async {
@@ -24,7 +24,7 @@ void main() async {
   final flags = Uri.base.queryParameters;
   final prefs = await SharedPreferences.getInstance();
   final theme = flags['theme'];
-  if (theme != null) await prefs.setString('miravelt.theme_mode', theme);
+  if (theme != null) await prefs.setString('velar.theme_mode', theme);
   final tokens = _MemoryTokenStorage(flags['signedOut'] != '1');
   final adapter = _SampleData(empty: flags['empty'] == '1');
 
@@ -42,7 +42,7 @@ void main() async {
   runApp(
     UncontrolledProviderScope(
       container: container,
-      child: const _PhoneFrame(child: MiraveltApp()),
+      child: const _PhoneFrame(child: VelarApp()),
     ),
   );
   // Cold starts always land on Overview; ?go= then navigates, for headless screenshots.

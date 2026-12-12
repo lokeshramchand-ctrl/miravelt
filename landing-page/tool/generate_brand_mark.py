@@ -14,7 +14,7 @@ stays as its own static asset, independent of this source.
 Writes:
 * public/images/brand-mark-ink.png    - dark silhouette on transparent ground,
                                for use directly on the page's light background
-                               (Header.tsx, next to the "Miravelt" wordmark).
+                               (Header.tsx, next to the "Velar" wordmark).
 * public/images/brand-mark-light.png  - light silhouette on transparent ground,
                                for use inside a dark badge (Footer.tsx).
 """

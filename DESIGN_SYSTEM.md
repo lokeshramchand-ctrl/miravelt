@@ -1,8 +1,8 @@
 # Design System
 
-How the Miravelt mobile app (`frontend/`) looks, and the rules that keep it consistent. This file
+How the Velar mobile app (`frontend/`) looks, and the rules that keep it consistent. This file
 describes the system **as implemented in code**. `frontend/docs/DESIGN_SPEC.md` is the original
-screen-by-screen spec ("Miravelt Mobile App v2"). The v3 redesign below replaced its visual layer
+screen-by-screen spec ("Velar Mobile App v2"). The v3 redesign below replaced its visual layer
 (two fixed ink/paper surfaces, all-caps micro labels, floating pill nav) but kept its content,
 screens and data rules. Where the two disagree, this file and the code win.
 
@@ -30,7 +30,7 @@ preview: `flutter run -d chrome -t tool/preview_main.dart` (canned sample data; 
 - **Grounded, not decorative.** No donut charts, no invented metrics. Every figure maps to a
   backend field (see `DESIGN_SPEC.md` §6). No controls that do nothing.
 - **No logo inside the app.** The logo mark lives on the launcher icon only; in-app branding is the
-  "Miravelt" wordmark on splash and onboarding.
+  "Velar" wordmark on splash and onboarding.
 - **Sentence case.** Section titles, labels and chips are sentence case ("Where it went",
   "Money out"); backend codes are humanized before display (`category_spike` → "Category spike").
 
@@ -80,7 +80,7 @@ Two families via `google_fonts`; every style applies tabular figures. Names are 
 | | `amount` / `amountSmall` | 18 / 16, 600 | Secondary totals / row amounts |
 | | `display`, `title`, `titleSmall` | 32, 28, 22 / 700 | Auth headlines, screen titles, sheet & empty-state titles |
 | | `headline` | 18 / 600 | Section titles, back-header titles |
-| | `wordmark` | 17 / 700 | "Miravelt" |
+| | `wordmark` | 17 / 700 | "Velar" |
 | Manrope | `bodyLarge`, `body`, `bodySmall` | 17, 16, 14 | Reading text; inputs use `body` (16px also stops iOS zoom-on-focus) |
 | | `label` | 16 / 600 | Row titles, setting names, field values |
 | | `button`, `buttonSmall` | 16, 14 / 700 | Buttons, links, chips |
@@ -119,19 +119,19 @@ Formatting helpers live in `lib/core/utils/formatters.dart` (`formatCurrency`,
 | `SignalCard` | One insight in a hairline-divided list - no box: kind glyph + "Watch · Category spike", the message in `bodyLarge`, optional evidence/action | Pass `divider: i > 0`. `SignalCard.humanize` turns backend types into labels |
 | `CategoryBarRow` | Icon tile + name + amount, bar relative to the largest category, "31% of spending · ↑ 12% vs last period" | Spending views pass `StatementAnalytics.spendingBreakdown` (Income excluded) |
 | `CategoryIconTile` / `categoryIcon` | Rounded-square category glyph on a tint of its hue | |
-| `MiraveltListRow` | Avatar + two lines + trailing amount + optional badge | Activity lists rows under each day header, separated by inset hairlines - no card |
+| `VelarListRow` | Avatar + two lines + trailing amount + optional badge | Activity lists rows under each day header, separated by inset hairlines - no card |
 | `AvatarChip` / `UserAvatar` | Initials avatar / the user's bundled illustration | `UserAvatar` picks one of `assets/avatars/` from a hash of the user id |
 | `DeltaChip`, `MicroBadge` | Tinted chip with a direction glyph / small square-cornered tag | |
 | `StatTile` | Caption label + `amountMedium` value | Currently unused - Profile states its counts as one sentence. Avoid rows of equal stat tiles |
 | `SectionHeader` | `headline` section title + optional trailing action or note | Marked as a semantic header |
 | `ToggleRow` | Settings row with a switch | Every toggle must change real behaviour - no decorative switches |
-| `MiraveltSegmentedControl` | Pill segmented control, 40px segments (Theme, API server) | Defined in `toggle_row.dart` |
+| `VelarSegmentedControl` | Pill segmented control, 40px segments (Theme, API server) | Defined in `toggle_row.dart` |
 | `ProgressRing`, `SweepProgressBar`, `PulsingDot` | Job progress ring, upload bar with shine, live "analysing" dot | |
 | `MiniBarChart`, `RegularityStrip` | Monthly bars (max 44px wide, current month in accent); recurring rhythm strip (solid = paid, outline = upcoming) | |
 | `SkeletonBox` | Shimmer placeholder | Use for loading states instead of spinners inside content |
 | `EmptyState`, `ErrorRetry` | No-data state (accent icon tile, title, one line); error with a Retry action | A screen whose main load fails renders `ErrorRetry` so it is recoverable without restarting the app |
 | `ScreenBackHeader` | 44px back button on `surface2` + title | |
-| `showMiraveltSheet` / `MiraveltSheetChrome` | Modal sheet: 28px top radius, drag handle, opened on the root navigator | Sheets always cover the tab bar - pass `useRootNavigator: true` to any raw `showModalBottomSheet` too |
+| `showVelarSheet` / `VelarSheetChrome` | Modal sheet: 28px top radius, drag handle, opened on the root navigator | Sheets always cover the tab bar - pass `useRootNavigator: true` to any raw `showModalBottomSheet` too |
 
 Text fields get their fill, borders (2px accent on focus, rose on error) and padding from
 `AppTheme`'s `inputDecorationTheme`; screens pass only `hintText` and suffix icons.

@@ -1,11 +1,11 @@
 import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:miravelt/core/network/api_client.dart';
-import 'package:miravelt/core/network/api_exception.dart';
-import 'package:miravelt/core/storage/token_storage.dart';
-import 'package:miravelt/features/auth/data/auth_repository.dart';
-import 'package:miravelt/features/auth/presentation/email_code_screens.dart';
+import 'package:velar/core/network/api_client.dart';
+import 'package:velar/core/network/api_exception.dart';
+import 'package:velar/core/storage/token_storage.dart';
+import 'package:velar/features/auth/data/auth_repository.dart';
+import 'package:velar/features/auth/presentation/email_code_screens.dart';
 
 import '../../support/fake_http_client_adapter.dart';
 import '../../support/fake_secure_storage_platform.dart';
@@ -26,7 +26,7 @@ void main() {
 
   const userJson = {
     'id': 'user_123',
-    'email': 'test@miravelt.dev',
+    'email': 'test@velar.dev',
     'is_active': true,
     'created_at': '2026-08-13T00:00:00Z',
   };
@@ -46,16 +46,16 @@ void main() {
       adapter.queue('POST', '/auth/login', tokenResponse(suffix: '1'));
       adapter.queue('GET', '/users/me', const FakeResponse(statusCode: 200, body: userJson));
 
-      final user = await repository.login(email: 'test@miravelt.dev', password: 'TestPass123!');
+      final user = await repository.login(email: 'test@velar.dev', password: 'TestPass123!');
 
       expect(user.id, 'user_123');
-      expect(user.email, 'test@miravelt.dev');
+      expect(user.email, 'test@velar.dev');
       expect(await tokenStorage.readAccessToken(), 'access-1');
       expect(await tokenStorage.readRefreshToken(), 'refresh-1');
     });
 
     test('persists tokens even when the follow-up /users/me 404s', () async {
-      // Mirrors what miravelt.deploy.lokeshrc.me actually does today:
+      // Mirrors what velar.deploy.lokeshrc.me actually does today:
       // /auth/login succeeds and issues real tokens, but /users/me isn't
       // mounted there (see ApiEnvironment.production in
       // lib/core/config/api_environment.dart for the full writeup).
@@ -72,7 +72,7 @@ void main() {
       );
 
       await expectLater(
-        repository.login(email: 'test@miravelt.dev', password: 'TestPass123!'),
+        repository.login(email: 'test@velar.dev', password: 'TestPass123!'),
         throwsA(isA<ApiHttpException>().having((e) => e.statusCode, 'statusCode', 404)),
       );
 
@@ -90,11 +90,11 @@ void main() {
       adapter.queue('POST', '/auth/login', tokenResponse(suffix: '3'));
       adapter.queue('GET', '/users/me', const FakeResponse(statusCode: 200, body: userJson));
 
-      final registered = await repository.register(email: 'test@miravelt.dev', password: 'TestPass123!');
-      final loggedIn = await repository.login(email: 'test@miravelt.dev', password: 'TestPass123!');
+      final registered = await repository.register(email: 'test@velar.dev', password: 'TestPass123!');
+      final loggedIn = await repository.login(email: 'test@velar.dev', password: 'TestPass123!');
 
-      expect(registered.email, 'test@miravelt.dev');
-      expect(loggedIn.email, 'test@miravelt.dev');
+      expect(registered.email, 'test@velar.dev');
+      expect(loggedIn.email, 'test@velar.dev');
       expect(await tokenStorage.hasSession(), isTrue);
     });
   });
@@ -148,7 +148,7 @@ void main() {
 
       Future<Object?> loginError() async {
         try {
-          await repository.login(email: 'test@miravelt.dev', password: 'TestPass123!');
+          await repository.login(email: 'test@velar.dev', password: 'TestPass123!');
         } catch (e) {
           return e;
         }
@@ -163,9 +163,9 @@ void main() {
     test('reset sends the snake_case body the backend expects', () async {
       adapter.queue('POST', '/auth/reset-password', const FakeResponse(statusCode: 204));
 
-      await repository.resetPassword(email: 'test@miravelt.dev', code: 'ABCD2345', newPassword: 'NewPass456!');
+      await repository.resetPassword(email: 'test@velar.dev', code: 'ABCD2345', newPassword: 'NewPass456!');
 
-      expect(adapter.requests.single.data, {'email': 'test@miravelt.dev', 'code': 'ABCD2345', 'new_password': 'NewPass456!'});
+      expect(adapter.requests.single.data, {'email': 'test@velar.dev', 'code': 'ABCD2345', 'new_password': 'NewPass456!'});
     });
   });
 }

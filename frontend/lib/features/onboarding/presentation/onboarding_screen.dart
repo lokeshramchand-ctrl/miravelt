@@ -21,7 +21,7 @@ class OnboardingScreen extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Miravelt', style: AppTypography.wordmark.copyWith(color: AppColors.text)),
+              Text('Velar', style: AppTypography.wordmark.copyWith(color: AppColors.text)),
               Expanded(
                 child: SingleChildScrollView(
                   child: Column(
@@ -36,7 +36,7 @@ class OnboardingScreen extends ConsumerWidget {
                       ),
                       const SizedBox(height: 14),
                       Text(
-                        'Add one Google Pay statement. Miravelt reads every transaction, names the merchants, finds the patterns and tells you what changed.',
+                        'Add one Google Pay statement. Velar reads every transaction, names the merchants, finds the patterns and tells you what changed.',
                         style: AppTypography.body.copyWith(color: AppColors.textMuted),
                       ),
                       const SizedBox(height: 24),

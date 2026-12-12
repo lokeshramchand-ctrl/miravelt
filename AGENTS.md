@@ -29,7 +29,7 @@ python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\act
 pip install -r requirements.txt                      # runtime deps only
 pip install -r requirements-training.txt              # add only if running training/finetune.py or training/train.py
 
-cp .env.example .env                                  # fill in MIRAVELT_API_KEY, JWT_SECRET_KEY, EMBED_MODEL, LLM_MODEL, MONGODB_URI, MILVUS_URI
+cp .env.example .env                                  # fill in VELAR_API_KEY, JWT_SECRET_KEY, EMBED_MODEL, LLM_MODEL, MONGODB_URI, MILVUS_URI
 
 uvicorn app:app --reload --host 0.0.0.0 --port 8000   # run locally (needs Mongo reachable; Milvus/Ollama degrade gracefully if absent)
 
@@ -41,7 +41,7 @@ pytest test_api.py -v -k test_categorize_valid_payload # single test
 # Run it like CI does: ENFORCE_HTTPS=false (TestClient speaks http://), no ADMIN_API_KEY, and
 # ideally MONGODB_DB_NAME pointing at a throwaway DB - app startup fails any in-flight statement
 # job in its DB (see ARCHITECTURE.md §3), including a running dev server's.
-ENFORCE_HTTPS=false ADMIN_API_KEY= MONGODB_DB_NAME=miravelt_test pytest test_api.py -v
+ENFORCE_HTTPS=false ADMIN_API_KEY= MONGODB_DB_NAME=velar_test pytest test_api.py -v
 bash scripts/test_pipeline.sh                          # manual curl-driven E2E smoke test against a running server
 
 ruff check .                                           # lint - CI and pre-commit pin ruff 0.16.8; keep both in step
@@ -51,7 +51,7 @@ pre-commit run --all-files                             # ruff, gitleaks, trailin
 
 The app fails fast at startup if a required env var is missing - `core/config.py`'s `Settings`.
 `test_api.py` reads the API key from `settings`, so it works with whatever key the environment
-configures. `MIRAVELT_API_KEY` in a real `.env` must not be the `miravelt_test_key_123`
+configures. `VELAR_API_KEY` in a real `.env` must not be the `velar_test_key_123`
 placeholder - that value is public (it's the app's fallback).
 No linter/formatter runs automatically on save; `ruff` is the only configured tool
 (`pyproject.toml`'s `[tool.ruff]`), and `.pre-commit-config.yaml` also runs `gitleaks` for secret
@@ -67,7 +67,7 @@ npm run lint      # eslint
 ```
 
 Needs the backend running with `ADMIN_API_KEY` set, and its own `.env.local` (`cp .env.example
-.env.local`) with `BACKEND_URL`/`MIRAVELT_API_KEY`/`MIRAVELT_ADMIN_KEY` matching the backend's `.env`
+.env.local`) with `BACKEND_URL`/`VELAR_API_KEY`/`VELAR_ADMIN_KEY` matching the backend's `.env`
 plus a fresh `SESSION_SECRET`. Bootstrap the first admin with `python scripts/create_admin.py
 you@example.com` from the repo root - further admins are promoted from the dashboard's Users page.
 
@@ -75,19 +75,19 @@ you@example.com` from the repo root - further admins are promoted from the dashb
 
 ```bash
 flutter pub get
-flutter run --dart-define=MIRAVELT_API_KEY=your-api-key-here
+flutter run --dart-define=VELAR_API_KEY=your-api-key-here
 flutter analyze
 flutter test
 flutter test test/some_test_file.dart   # single test file
-flutter build apk --release --dart-define=MIRAVELT_API_KEY=<key from ../.env>
+flutter build apk --release --dart-define=VELAR_API_KEY=<key from ../.env>
 ```
 
 Release builds are signed with the upload key named in `frontend/android/key.properties`
 (gitignored; the keystore lives outside the repo - see `frontend/AGENTS.md` "Release signing").
 
 `ApiEnvironment` (`lib/core/config/api_environment.dart`) picks `production` vs `local` at
-runtime, not build time; override with `--dart-define=MIRAVELT_API_BASE_URL=...` /
-`MIRAVELT_LOCAL_API_BASE_URL=...`. `MIRAVELT_API_KEY` is build-time only via `--dart-define` and has no
+runtime, not build time; override with `--dart-define=VELAR_API_BASE_URL=...` /
+`VELAR_LOCAL_API_BASE_URL=...`. `VELAR_API_KEY` is build-time only via `--dart-define` and has no
 safe default.
 
 ### CI (`.github/workflows/ci.yml`)
@@ -124,10 +124,10 @@ should stay thin (parse → delegate to a service/engine → return); business l
 **Auth is two independent layers, both enforced on nearly every router** (`app.py`'s
 `include_router` calls above show which; `/health`, `/live`, `/ready`, `/metrics` are the only
 exceptions):
-- `X-Miravelt-API-Key` (`core/security.py::validate_api_key`) - identifies "this is the real client
+- `X-Velar-API-Key` (`core/security.py::validate_api_key`) - identifies "this is the real client
   app." Ships inside every client binary, trivially extractable - never let it gate an
   admin/operator-only endpoint.
-- `X-Miravelt-Admin-Key` (`core/security.py::validate_admin_key`) - gates `routers/pipelines.py` and
+- `X-Velar-Admin-Key` (`core/security.py::validate_admin_key`) - gates `routers/pipelines.py` and
   `routers/admin.py`. Must never fall back to the client key.
 - JWT access/refresh tokens (`core/jwt_auth.py`, `routers/auth.py`) identify the *end user* on top
   of the API key, independently checked.
@@ -147,7 +147,7 @@ seems to require crossing one):
 - No blocking or CPU-heavy work on the event loop - PDF parsing and pymilvus calls go through
   `asyncio.to_thread`.
 - Spending views exclude `Income` from `category_breakdown` (it covers credits too).
-- Secrets (`MIRAVELT_API_KEY`, `MIRAVELT_ADMIN_KEY`, `JWT_SECRET_KEY`, user tokens) never reach the
+- Secrets (`VELAR_API_KEY`, `VELAR_ADMIN_KEY`, `JWT_SECRET_KEY`, user tokens) never reach the
   admin-dashboard browser - enforced by that app's `"server-only"` files (`src/lib/backend.ts`,
   `src/lib/session.ts`).
 
