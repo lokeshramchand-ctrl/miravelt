@@ -1,5 +1,7 @@
 # Architecture
 
+> **Layout note:** all backend code (`app.py`, `core/`, `routers/`, `tests`, `Dockerfile`, compose files, `.env`) lives in `backend/`. Backend paths in this document are relative to `backend/`; run backend commands from inside it.
+
 This is the one-level-up map. For line-level detail, see `docs/` (`01-architecture.md` for full request-flow diagrams, `16-known-issues-tech-debt.md` for what's fixed vs. still open, `22-authentication.md` for the auth model). This file exists so an agent doesn't have to re-derive intent from scratch or "fix" a decision that was made on purpose.
 
 ## 1. What's in the system

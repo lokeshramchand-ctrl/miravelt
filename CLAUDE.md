@@ -9,8 +9,10 @@ This repo holds three separate deployables sharing one backend contract:
 ```
 frontend/           Flutter mobile client (the product surface end users touch)
 admin-dashboard/     Next.js BFF (server-only) for operator/admin use
-<repo root>          FastAPI backend (app.py) - single process, MongoDB + Milvus + Ollama
+backend/            FastAPI backend (app.py) - single process, MongoDB + Milvus + Ollama
 ```
+
+> **Layout note:** all backend code (`app.py`, `core/`, `routers/`, `tests`, `Dockerfile`, compose files, `.env`) lives in `backend/`. Backend paths in this document are relative to `backend/`; run backend commands from inside it.
 
 `ARCHITECTURE.md` at the repo root is the authoritative one-level-up map: service boundaries,
 who owns what, the non-obvious decisions that must not be "fixed" as a side effect of an
@@ -23,9 +25,10 @@ checklist for running this in a self-hosted Coolify homelab.
 
 ## Commands
 
-### Backend (Python / FastAPI, repo root)
+### Backend (Python / FastAPI, `backend/`)
 
 ```bash
+cd backend
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt                      # runtime deps only
 pip install -r requirements-training.txt              # add only if running training/finetune.py or training/train.py
@@ -72,7 +75,7 @@ npm run lint      # eslint
 Needs the backend running with `ADMIN_API_KEY` set, and its own `.env.local` (`cp .env.example
 .env.local`) with `BACKEND_URL`/`VELAR_API_KEY`/`VELAR_ADMIN_KEY` matching the backend's `.env`
 plus a fresh `SESSION_SECRET`. Bootstrap the first admin with `python scripts/create_admin.py
-you@example.com` from the repo root - further admins are promoted from the dashboard's Users page.
+you@example.com` from `backend/` - further admins are promoted from the dashboard's Users page.
 
 ### Frontend (Flutter, `frontend/`)
 

@@ -1,5 +1,7 @@
 # Velar — Engineering Documentation
 
+> **Layout note:** all backend code (`app.py`, `core/`, `routers/`, `tests`, `Dockerfile`, compose files, `.env`) lives in `backend/`. Backend paths in this document are relative to `backend/`; run backend commands from inside it.
+
 Welcome to the internal engineering documentation for **Velar**. This portal is written for engineers joining the team who need to understand the system deeply enough to operate, extend, or debug it without asking around first.
 
 > **Scope note:** Every statement in these documents is derived directly from the code in this repository as of the current `three` branch. Where the implementation is incomplete, inconsistent, or contains a defect, it is called out explicitly rather than glossed over — see [16 · Known Issues & Tech Debt](./16-known-issues-tech-debt.md). Nothing here describes aspirational or planned behavior unless the source comments themselves describe it as a future phase.

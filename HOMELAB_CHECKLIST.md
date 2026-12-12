@@ -68,7 +68,7 @@ Strongly recommended, not enforced by a startup check:
   your Mongo instance's own connection limit comfortably exceeds that.
 
 Bootstrap the first admin account once, from a shell with access to the deployed Mongo:
-`python scripts/create_admin.py you@example.com` (repo root) — there is deliberately no self-serve
+`python scripts/create_admin.py you@example.com` (from `backend/`) — there is deliberately no self-serve
 "become admin" endpoint.
 
 ## 3. Networking / public-IP exposure

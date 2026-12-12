@@ -74,7 +74,7 @@ JWT_REFRESH_TOKEN_EXPIRE_DAYS=30      # optional, default shown
 MAX_REQUEST_BODY_BYTES=15000000       # optional, default shown - raised from 1MB to fit multipart PDF uploads (POST /statements/upload)
 MAX_STATEMENT_PDF_BYTES=10000000      # optional, default shown - the tighter, upload-specific ceiling checked in routers/statements.py for a clearer 413 message
 ```
-Place this file at the repo root as `.env` for local development (loaded via `pydantic_settings`'s `env_file=".env"`); for containerized deployment, either mount/inject it or set each variable directly in the container environment (aligning names exactly — see the mismatch warning above for `docker-compose_production.yaml`). See [22 · Authentication](./22-authentication.md) for what `JWT_SECRET_KEY` signs and why a short/missing value fails startup rather than silently falling back to something insecure.
+Place this file at `backend/.env` for local development (loaded via `pydantic_settings`'s `env_file=".env"`); for containerized deployment, either mount/inject it or set each variable directly in the container environment (aligning names exactly — see the mismatch warning above for `docker-compose_production.yaml`). See [22 · Authentication](./22-authentication.md) for what `JWT_SECRET_KEY` signs and why a short/missing value fails startup rather than silently falling back to something insecure.
 
 ## 14.5 Bootstrapping data (manual, out-of-band steps)
 

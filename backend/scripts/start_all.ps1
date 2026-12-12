@@ -7,8 +7,9 @@
 # waits for /live, /ready, /health to report good status.
 
 $ErrorActionPreference = "Stop"
-$root = Split-Path -Parent $PSScriptRoot
-Set-Location $root
+$backend = Split-Path -Parent $PSScriptRoot
+$root = Split-Path -Parent $backend
+Set-Location $backend
 
 $composeFile = "docker-compose_local.yaml"
 $backendUrl = "http://localhost:8000"
@@ -72,7 +73,7 @@ Write-Host "Starting backend (uvicorn) on host..."
 $venvPython = Join-Path $root ".venv\Scripts\python.exe"
 $stdout = Join-Path $root "backend.log"
 $stderr = Join-Path $root "backend.err.log"
-$proc = Start-Process -FilePath $venvPython -ArgumentList "app.py" -WorkingDirectory $root `
+$proc = Start-Process -FilePath $venvPython -ArgumentList "app.py" -WorkingDirectory $backend `
     -RedirectStandardOutput $stdout -RedirectStandardError $stderr -WindowStyle Hidden -PassThru
 $proc.Id | Out-File -FilePath (Join-Path $root "backend.pid") -Encoding ascii
 

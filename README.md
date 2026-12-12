@@ -33,7 +33,7 @@ flowchart LR
 
 | Part | Path | Role |
 |---|---|---|
-| Backend | repo root | FastAPI: auth, statement upload, analytics, explanations |
+| Backend | `backend/` | FastAPI: auth, statement upload, analytics, explanations |
 | Workers | `tasks/` | Celery: statement processing and scheduled pipelines |
 | Mobile app | `frontend/` | Flutter client for end users |
 | Admin dashboard | `admin-dashboard/` | Next.js backend-for-frontend for operators |

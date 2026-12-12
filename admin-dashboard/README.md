@@ -25,7 +25,7 @@ This is a **backend-for-frontend (BFF)**, not a plain SPA calling the API from t
 2. Bootstrap your first admin account: register normally through the mobile app or
    `POST /auth/register`, then from the **backend** directory run:
    ```
-   python scripts/create_admin.py you@example.com
+   (cd backend && python scripts/create_admin.py you@example.com)
    ```
 3. Copy this app's env file and fill in the values (`BACKEND_URL`, `VELAR_API_KEY`,
    `VELAR_ADMIN_KEY` must match the backend's own `.env`; generate a fresh `SESSION_SECRET` with

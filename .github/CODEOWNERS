@@ -7,33 +7,33 @@
 *                                   @lokeshramchand-ctrl
 
 # --- Backend domain packages (see CLAUDE.md's package table) ---
-/routers/                          @lokeshramchand-ctrl
-/statements/                       @lokeshramchand-ctrl
-/engines/                          @lokeshramchand-ctrl
-/services/merchant_resolver.py     @lokeshramchand-ctrl
-/memory/                           @lokeshramchand-ctrl
-/behaviour/                        @lokeshramchand-ctrl
-/features/                         @lokeshramchand-ctrl
-/clustering/                       @lokeshramchand-ctrl
-/analytics/                        @lokeshramchand-ctrl
-/rag/                              @lokeshramchand-ctrl
-/feedback/                         @lokeshramchand-ctrl
-/database/                         @lokeshramchand-ctrl
-/repositories/                     @lokeshramchand-ctrl
-/milvus/                           @lokeshramchand-ctrl
-/embeddings/                       @lokeshramchand-ctrl
-/core/                             @lokeshramchand-ctrl
+/backend/routers/                          @lokeshramchand-ctrl
+/backend/statements/                       @lokeshramchand-ctrl
+/backend/engines/                          @lokeshramchand-ctrl
+/backend/services/merchant_resolver.py     @lokeshramchand-ctrl
+/backend/memory/                           @lokeshramchand-ctrl
+/backend/behaviour/                        @lokeshramchand-ctrl
+/backend/features/                         @lokeshramchand-ctrl
+/backend/clustering/                       @lokeshramchand-ctrl
+/backend/analytics/                        @lokeshramchand-ctrl
+/backend/rag/                              @lokeshramchand-ctrl
+/backend/feedback/                         @lokeshramchand-ctrl
+/backend/database/                         @lokeshramchand-ctrl
+/backend/repositories/                     @lokeshramchand-ctrl
+/backend/milvus/                           @lokeshramchand-ctrl
+/backend/embeddings/                       @lokeshramchand-ctrl
+/backend/core/                             @lokeshramchand-ctrl
 
 # --- Auth (both layers - see CLAUDE.md's auth section) ---
-/core/security.py                  @lokeshramchand-ctrl
-/core/jwt_auth.py                  @lokeshramchand-ctrl
-/routers/auth.py                   @lokeshramchand-ctrl
+/backend/core/security.py                  @lokeshramchand-ctrl
+/backend/core/jwt_auth.py                  @lokeshramchand-ctrl
+/backend/routers/auth.py                   @lokeshramchand-ctrl
 
 # --- Infra / environments / CI ---
 /.github/                          @lokeshramchand-ctrl
-/docker-compose*.yaml              @lokeshramchand-ctrl
-/Dockerfile                        @lokeshramchand-ctrl
-/tasks/                            @lokeshramchand-ctrl
+/backend/docker-compose*.yaml              @lokeshramchand-ctrl
+/backend/Dockerfile                        @lokeshramchand-ctrl
+/backend/tasks/                            @lokeshramchand-ctrl
 
 # --- Other deployables ---
 /admin-dashboard/                  @lokeshramchand-ctrl
