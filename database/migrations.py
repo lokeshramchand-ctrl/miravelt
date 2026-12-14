@@ -9,7 +9,7 @@ import logging
 
 from pymongo.errors import OperationFailure
 
-from database.mongo import db
+from database.mongo import LEGACY_STATEMENT_CONTENT_INDEX, STATEMENT_CONTENT_INDEX, db
 
 logger = logging.getLogger(__name__)
 
@@ -57,11 +57,69 @@ async def _canonical_uncategorized() -> None:
         logger.info("Migration: renamed %d 'Unknown' categories to 'Uncategorized'.", result.modified_count)
 
 
+async def _unique_statement_content() -> None:
+    """A1 race: makes every existing statement fit the unique partial index on
+    (user_id, content_sha256) that database/mongo.py builds right after this.
+    Nothing is deleted - a row only loses its hash, which just means it no
+    longer blocks (or answers) a duplicate upload.
+
+    1. FAILED statements give up their hash, as mark_failed now does, so
+       a file that failed once can be uploaded again.
+    2. Where one user has several live statements with the same hash (made
+       by the race this index closes), the first COMPLETED one, else the
+       oldest, keeps it; the others lose it. Skipped once the unique index
+       exists, since it already guarantees there are none.
+    3. The old non-unique index on the same keys is dropped.
+    """
+    failed = await db.statements.update_many(
+        {"processing_status": "FAILED", "content_sha256": {"$type": "string"}},
+        {"$unset": {"content_sha256": ""}},
+    )
+    if failed.modified_count:
+        logger.info("Migration: released the content hash of %d failed statements.", failed.modified_count)
+
+    try:
+        indexes = await db.statements.index_information()
+    except OperationFailure:
+        indexes = {}
+
+    if not indexes.get(STATEMENT_CONTENT_INDEX, {}).get("unique"):
+        released = 0
+        groups = db.statements.aggregate(
+            [
+                {"$match": {"content_sha256": {"$type": "string"}}},
+                {"$sort": {"uploaded_at": 1, "_id": 1}},
+                {
+                    "$group": {
+                        "_id": {"user_id": "$user_id", "content_sha256": "$content_sha256"},
+                        "statements": {"$push": {"id": "$_id", "status": "$processing_status"}},
+                        "count": {"$sum": 1},
+                    }
+                },
+                {"$match": {"count": {"$gt": 1}}},
+            ],
+            allowDiskUse=True,
+        )
+        async for group in groups:
+            statements = group["statements"]
+            keep = next((s for s in statements if s["status"] == "COMPLETED"), statements[0])
+            extra = [s["id"] for s in statements if s["id"] != keep["id"]]
+            result = await db.statements.update_many({"_id": {"$in": extra}}, {"$unset": {"content_sha256": ""}})
+            released += result.modified_count
+        if released:
+            logger.info("Migration: released the content hash of %d duplicate statements.", released)
+
+    if LEGACY_STATEMENT_CONTENT_INDEX in indexes:
+        await db.statements.drop_index(LEGACY_STATEMENT_CONTENT_INDEX)
+        logger.info("Migration: dropped the non-unique statements.%s index.", LEGACY_STATEMENT_CONTENT_INDEX)
+
+
 MIGRATIONS = (
     _backfill_transaction_sources,
     _mark_user_corrections,
     _per_user_behavior_patterns,
     _canonical_uncategorized,
+    _unique_statement_content,
 )
 
 

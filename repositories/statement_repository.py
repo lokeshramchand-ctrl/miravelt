@@ -4,8 +4,9 @@ from typing import Any
 
 from bson import ObjectId
 from bson.errors import InvalidId
+from pymongo.errors import DuplicateKeyError
 
-from database.mongo import db
+from database.mongo import STATEMENT_CONTENT_INDEX, db
 from models.schemas import InsightItem, Statement, StatementAnalytics, StatementStatus
 
 logger = logging.getLogger(__name__)
@@ -31,6 +32,22 @@ def _bsonify_dates(value: Any) -> Any:
     return value
 
 
+class DuplicateStatementError(Exception):
+    """The user already has a live (not FAILED) statement with the same
+    content_sha256. `existing` is that statement, for the 409's pointer."""
+
+    def __init__(self, existing: Statement):
+        super().__init__(f"Duplicate of statement {existing.id}")
+        self.existing = existing
+
+
+def _is_content_conflict(error: DuplicateKeyError) -> bool:
+    details = error.details or {}
+    if "keyPattern" in details:
+        return "content_sha256" in details["keyPattern"]
+    return STATEMENT_CONTENT_INDEX in str(error)
+
+
 class StatementRepository:
     async def store_pdf(self, raw_bytes: bytes, filename: str) -> str:
         """Retains the original upload via GridFS - reuses this app's
@@ -45,10 +62,41 @@ class StatementRepository:
             logger.warning("Failed to delete GridFS file %s - continuing.", gridfs_file_id, exc_info=True)
 
     async def create(self, statement: Statement) -> Statement:
+        """Raises DuplicateStatementError if the user already has a live
+        statement with this content_sha256. The unique partial index
+        STATEMENT_CONTENT_INDEX (database/mongo.py) is what enforces it:
+        find_duplicate is only the fast path, and two concurrent uploads of
+        the same file can both pass it - the second insert fails here."""
         doc = _bsonify_dates(statement.model_dump(by_alias=True, exclude={"id"}))
-        result = await db.statements.insert_one(doc)
+        for attempt in range(2):
+            try:
+                result = await db.statements.insert_one(dict(doc))
+                break
+            except DuplicateKeyError as e:
+                if not statement.content_sha256 or not _is_content_conflict(e):
+                    raise
+                existing = await self.find_duplicate(statement.user_id, statement.content_sha256)
+                if existing is not None:
+                    raise DuplicateStatementError(existing) from e
+                if attempt:
+                    raise
+                # No live holder: it is a FAILED statement that kept its hash
+                # (failed by a replica older than mark_failed's $unset), or it
+                # was deleted in between. Release it and insert once more - a
+                # failed upload never blocks a retry.
+                await self._release_failed_hash(statement.user_id, statement.content_sha256)
         statement.id = str(result.inserted_id)
         return statement
+
+    async def _release_failed_hash(self, user_id: str, content_sha256: str) -> None:
+        await db.statements.update_many(
+            {
+                "user_id": user_id,
+                "content_sha256": content_sha256,
+                "processing_status": StatementStatus.FAILED.value,
+            },
+            {"$unset": {"content_sha256": ""}},
+        )
 
     async def get_by_id(self, statement_id: str) -> Statement | None:
         try:
@@ -236,6 +284,10 @@ class StatementRepository:
         )
 
     async def mark_failed(self, statement_id: str, error_message: str) -> None:
+        """Also releases the content hash, in the same atomic update: a
+        failed upload must not block re-uploading the same file, and the
+        unique index on content_sha256 only covers documents that have one
+        (a partial index cannot say "status != FAILED")."""
         await db.statements.update_one(
             {"_id": ObjectId(statement_id)},
             {
@@ -243,7 +295,8 @@ class StatementRepository:
                     "processing_status": StatementStatus.FAILED.value,
                     "error_message": error_message,
                     "processing_completed_at": datetime.now(UTC),
-                }
+                },
+                "$unset": {"content_sha256": ""},
             },
         )
 

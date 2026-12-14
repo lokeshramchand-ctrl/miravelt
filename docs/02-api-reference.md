@@ -110,6 +110,7 @@ Full pipeline detail — the real Google Pay statement format, processing stages
 **Errors**:
 - `422` — not a PDF, a corrupted/truncated PDF, missing/incorrect password for an encrypted PDF, or a PDF that doesn't match the known Google Pay statement signature.
 - `413` — exceeds `MAX_STATEMENT_PDF_BYTES` (10 MB default).
+- `409` `duplicate_statement` — the caller already has a statement (not `FAILED`) made from a byte-identical file; `error.statement_id` points at it. Holds for concurrent uploads too: the database's unique index refuses the second one. A file whose earlier upload `FAILED` is accepted again.
 
 ### `GET /statements`
 **Query params**: `page` (default 1), `page_size` (default 20, max 100), `processing_status` (`PENDING`\|`PROCESSING`\|`COMPLETED`\|`FAILED`), `sort_by` (default `uploaded_at`), `sort_order` (`asc`\|`desc`, default `desc`).

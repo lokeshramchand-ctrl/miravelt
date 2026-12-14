@@ -6,6 +6,13 @@ from core.config import settings
 
 logger = logging.getLogger(__name__)
 
+# Unique partial index on statements.(user_id, content_sha256) - see
+# MongoDB.ensure_statement_content_index.
+STATEMENT_CONTENT_INDEX = "user_content_sha256_unique"
+# The non-unique index it replaces, dropped by database/migrations.py.
+LEGACY_STATEMENT_CONTENT_INDEX = "user_id_1_content_sha256_1"
+
+
 class MongoDB:
     client: AsyncIOMotorClient = None
     db = None
@@ -175,7 +182,6 @@ class MongoDB:
             await cls.transactions.create_index([("source_statement_ids", 1), ("timestamp", -1)], background=True)
             await cls.transactions.create_index([("user_id", 1), ("merchant", 1)], background=True)
             await cls.transactions.create_index([("user_id", 1), ("counterparty_raw", 1)], background=True)
-            await cls.statements.create_index([("user_id", 1), ("content_sha256", 1)], background=True)
             await cls.statements.create_index([("user_id", 1), ("period_start", -1)], background=True)
             await cls.user_merchant_memory.create_index(
                 [("user_id", 1), ("payee_key", 1)], unique=True, background=True
@@ -215,6 +221,40 @@ class MongoDB:
             logger.info("MongoDB indexes ensured.")
         except Exception:
             logger.warning("Failed to ensure one or more MongoDB indexes - continuing without them.", exc_info=True)
+
+        # Its own try: an index build fails if existing data violates it,
+        # and that must not cost every index above. database/migrations.py's
+        # _unique_statement_content clears conflicting rows before this runs.
+        await cls.ensure_statement_content_index()
+
+    @classmethod
+    async def ensure_statement_content_index(cls) -> bool:
+        """One live statement per (user, file content) - the database-side
+        backstop for the duplicate-upload check (PROJECT_AUDIT.md A1). The
+        app-level find_duplicate() check races: two concurrent uploads of
+        the same PDF both pass it. With this index the second insert fails
+        and repositories/statement_repository.py::create turns that into the
+        same 409 duplicate_statement. Partial on a string hash, because
+        statements from before A1 have content_sha256 null, and a FAILED
+        statement has its hash unset (mark_failed) so the file can be
+        re-uploaded. Returns whether the index exists."""
+        try:
+            await cls.statements.create_index(
+                [("user_id", 1), ("content_sha256", 1)],
+                name=STATEMENT_CONTENT_INDEX,
+                unique=True,
+                partialFilterExpression={"content_sha256": {"$type": "string"}},
+                background=True,
+            )
+            return True
+        except Exception:
+            logger.error(
+                "Could not build the unique %s index - duplicate statement uploads are only checked "
+                "by the app until it exists. It is retried on the next start.",
+                STATEMENT_CONTENT_INDEX,
+                exc_info=True,
+            )
+            return False
 
     @classmethod
     async def disconnect(cls):
