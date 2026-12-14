@@ -30,7 +30,7 @@ from models.schemas import (
     User,
 )
 from repositories.job_repository import job_repo
-from repositories.statement_repository import statement_repo
+from repositories.statement_repository import DuplicateStatementError, statement_repo
 from repositories.transaction_repository import transaction_repo
 from statements.pdf_parser import (
     CorruptedPDFError,
@@ -82,6 +82,15 @@ def _to_statement_response(statement: Statement) -> StatementResponse:
         uploaded_at=statement.uploaded_at,
         processing_completed_at=statement.processing_completed_at,
         processing_duration_ms=statement.processing_duration_ms,
+    )
+
+
+def _duplicate_statement(existing: Statement, message: str = "You already added this statement.") -> CodedHTTPException:
+    return CodedHTTPException(
+        status.HTTP_409_CONFLICT,
+        message,
+        "duplicate_statement",
+        statement_id=existing.id,
     )
 
 
@@ -199,33 +208,37 @@ async def upload_statement(
         raise CodedHTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e), code) from e
 
     # The same file twice would only merge into itself; say so instead (A1).
+    # This lookup is the fast path; the unique index behind
+    # statement_repo.create is what stops two concurrent uploads of one file.
     content_sha256 = hashlib.sha256(raw_bytes).hexdigest()
     duplicate = await statement_repo.find_duplicate(current_user.id, content_sha256)
     if duplicate is not None:
-        raise CodedHTTPException(
-            status.HTTP_409_CONFLICT,
-            "You already added this statement.",
-            "duplicate_statement",
-            statement_id=duplicate.id,
-        )
+        raise _duplicate_statement(duplicate)
 
     gridfs_file_id = await statement_repo.store_pdf(raw_bytes, file.filename) if keep_original_pdf else None
 
-    statement = await statement_repo.create(
-        Statement(
-            user_id=current_user.id,
-            original_filename=file.filename,
-            file_size_bytes=len(raw_bytes),
-            page_count=page_count,
-            pdf_metadata=pdf_metadata or None,
-            gridfs_file_id=gridfs_file_id,
-            period_start=period_start,
-            period_end=period_end,
-            declared_sent_amount=declared_sent,
-            declared_received_amount=declared_received,
-            content_sha256=content_sha256,
+    try:
+        statement = await statement_repo.create(
+            Statement(
+                user_id=current_user.id,
+                original_filename=file.filename,
+                file_size_bytes=len(raw_bytes),
+                page_count=page_count,
+                pdf_metadata=pdf_metadata or None,
+                gridfs_file_id=gridfs_file_id,
+                period_start=period_start,
+                period_end=period_end,
+                declared_sent_amount=declared_sent,
+                declared_received_amount=declared_received,
+                content_sha256=content_sha256,
+            )
         )
-    )
+    except DuplicateStatementError as e:
+        # Lost the race to a concurrent upload of the same file: the PDF
+        # this request stored belongs to no statement.
+        if gridfs_file_id:
+            await statement_repo.delete_pdf(gridfs_file_id)
+        raise _duplicate_statement(e.existing) from e
 
     return await _queue_for_processing(statement, current_user.id, full_text)
 
@@ -257,19 +270,23 @@ async def add_sample_statement(request: Request, current_user: User = Depends(ge
     text = await asyncio.to_thread(lambda: SyntheticStatement(start, end, seed=seed).text())
     declared_sent, declared_received = statement_parser.parse_declared_totals(text)
 
-    statement = await statement_repo.create(
-        Statement(
-            user_id=current_user.id,
-            original_filename="Sample statement",
-            file_size_bytes=len(text.encode()),
-            period_start=start,
-            period_end=end,
-            declared_sent_amount=declared_sent,
-            declared_received_amount=declared_received,
-            content_sha256=hashlib.sha256(text.encode()).hexdigest(),
-            is_sample=True,
+    try:
+        statement = await statement_repo.create(
+            Statement(
+                user_id=current_user.id,
+                original_filename="Sample statement",
+                file_size_bytes=len(text.encode()),
+                period_start=start,
+                period_end=end,
+                declared_sent_amount=declared_sent,
+                declared_received_amount=declared_received,
+                content_sha256=hashlib.sha256(text.encode()).hexdigest(),
+                is_sample=True,
+            )
         )
-    )
+    except DuplicateStatementError as e:
+        # A concurrent request added the same sample first.
+        raise _duplicate_statement(e.existing, "You already have the sample period.") from e
     return await _queue_for_processing(statement, current_user.id, text)
 
 
